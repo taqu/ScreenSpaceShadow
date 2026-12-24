@@ -1,0 +1,121 @@
+{
+ "accepted_chain": [
+  "orig",
+  "auto"
+ ],
+ "default": "auto",
+ "opt_in": [
+  "orig/60+edges",
+  "orig/32+hiz/256"
+ ],
+ "rejected": [
+  "mm4",
+  "mm8",
+  "mm32",
+  "co8",
+  "co16",
+  "co32",
+  "adapt",
+  "reproj",
+  "clamp"
+ ],
+ "git_head": "26a70a69f2fc271141badf7ec1234146c687faab",
+ "uncommitted": true,
+ "source_sha256": {
+  "shaders/common.hlsli": "d51058b02940ecbcf951df0e1a6edfe92e4e3cfc242add30a8b6c9e6e1b1bdf2",
+  "shaders/far_trace.hlsl": "c7d87efc724cc8953e693304220d9fbbb8c52b3d5383055cff6a9835e5b4e769",
+  "shaders/pyramid.hlsli": "226e8250eec1f152c8cf062e64f9a2748b0020641f6e4e65e7d1d0f4bb362313",
+  "shaders/pyramid_build.hlsl": "37dcb580188f18fe1e84092d2aaabec67c2126e715ed5f2491248177ddd56b49",
+  "shaders/sss_main.hlsl": "480bfb8d24cdcfc9e4b48911d26af2d6981ee8835149d025676e9f3af86598bc",
+  "shaders/sss_minmax.hlsli": "6e640825bfc7b9022b8b8916868ab414b2604ef06d1f2527325f7db8b230936b",
+  "shaders/temporal.hlsl": "1db3adbbb042dd59a77b4f36739ee269b8acbcbff5dabb4a1f78376582ab713b",
+  "shaders/wave_probe.hlsl": "d515edbd6f3c2086a94fb511da4785b6f9dfb9d498f60cd25df848ecc6a42184",
+  "src/gpu.h": "2a91b9f7eecf1ee75435abf3803e9bc8bcfc40b3bc5898b240670bc1f0d89b42",
+  "src/main.cpp": "36844919cf8f109890320731e3fcfe26f82ba45a456e5cb07f118b6f8d4caf3f",
+  "src/scenes.h": "8cdaf1aaa23317f73ef6b0adc89c16ebc046163a2940b62a1a044811499a683c",
+  "third_party/bend_sss/bend_sss_cpu.h": "23aae596dbb1b9bdae23d87ac85079b138426823c3153079f7a7dd36f603d02a",
+  "third_party/bend_sss/bend_sss_gpu.h": "7fbe24bd2040a62536c31df6cd38a92cb22c172a9a419eed3c0af7df1d50a68c",
+  "tools/benchmark/crossadapter.py": "61d2c0b81a07f0fe6f63bab5190aefac047276163beedf177524e23110cfa404",
+  "tools/benchmark/phases.py": "5d9df11f132dd813b57a46db26b96a9f4488057aadead932da6cc6a0ad267991",
+  "tools/benchmark/sssbench.py": "cdc712c5ded352f5c1c0579c8e86fb069a9f324603c4372c09047c04c9adb25a"
+ },
+ "data_manifests": [
+  "configs/phase0/cases.json",
+  "configs/research_policy.json"
+ ],
+ "commands": "docs/runbook.md",
+ "phases": [
+  {
+   "phase": 0,
+   "status": "COMPLETE",
+   "adoption": "GO",
+   "evidence": [
+    "outputs/phase2/bench-full/run001",
+    "outputs/phase0/correctness/run008",
+    "outputs/phase0/crossadapter/run002"
+   ]
+  },
+  {
+   "phase": 1,
+   "status": "COMPLETE",
+   "adoption": "ACCEPT",
+   "evidence": [
+    "outputs/final/bench-full/run001",
+    "outputs/final/bench-full/run002",
+    "outputs/phase1/correctness/run004"
+   ]
+  },
+  {
+   "phase": 2,
+   "status": "COMPLETE",
+   "adoption": "REJECT",
+   "evidence": [
+    "outputs/phase2/bench-full/run001",
+    "outputs/phase2/correctness/run005"
+   ]
+  },
+  {
+   "phase": 3,
+   "status": "COMPLETE",
+   "adoption": "REJECT default, opt-in",
+   "evidence": [
+    "outputs/phase3/correctness/run003",
+    "outputs/phase3/bench-pipeline/run001"
+   ]
+  },
+  {
+   "phase": 4,
+   "status": "COMPLETE",
+   "adoption": "bias REJECT, edges opt-in",
+   "evidence": [
+    "outputs/phase4/quality/run002"
+   ]
+  },
+  {
+   "phase": 5,
+   "status": "COMPLETE",
+   "adoption": "REJECT",
+   "evidence": [
+    "outputs/phase5/sequences/run003",
+    "outputs/intel/bench-quick/run001"
+   ]
+  }
+ ],
+ "invalid_evidence": [
+  "outputs/phase0/bench-full/run001"
+ ],
+ "blockers": [],
+ "next_action": null,
+ "final_regression": {
+  "result": "passed",
+  "log": "outputs/final/regression.log",
+  "runs": [
+   "outputs/phase0/correctness/run008",
+   "outputs/phase1/correctness/run005",
+   "outputs/phase2/correctness/run006",
+   "outputs/phase3/correctness/run004",
+   "outputs/phase4/quality/run003",
+   "outputs/phase5/sequences/run004"
+  ]
+ }
+}

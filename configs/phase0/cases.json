@@ -1,0 +1,32 @@
+{
+  "lights": {
+    "diag":     [0.6, 0.6, 0.5],
+    "side":     [1.0, 0.35, 0.02],
+    "overhead": [0.02, 1.0, 0.1],
+    "behind":   [0.2, 0.7, -0.6],
+    "onscreen": [0.1, 0.12, 1.0],
+    "left":     [-0.7, 0.45, 0.3]
+  },
+  "scenes": ["plane", "box", "wall", "thin", "steps", "slope", "sparse", "dense", "highfreq", "sky"],
+  "tuning_seed": 1,
+  "held_out": {
+    "seed": 7001,
+    "camera": { "cam": [1.4, 2.2, -4.2], "target": [-0.3, 0.4, 2.4] },
+    "scenes": ["box", "thin", "slope", "sparse", "dense", "sky"],
+    "lights": ["diag", "behind", "left"],
+    "resolution": [1600, 900]
+  },
+  "odd_sizes": [[1279, 719], [641, 361], [65, 63], [37, 23]],
+  "sample_counts": [16, 32, 60, 64, 128, 256],
+  "default_samples": 60,
+  "bench": {
+    "resolutions": [[1280, 720], [1920, 1080], [2560, 1440], [3840, 2160]],
+    "scenes": ["plane", "sparse", "dense", "highfreq", "box"],
+    "light": "diag",
+    "extra_lights": ["side", "onscreen", "behind"],
+    "extra_resolution": [1920, 1080],
+    "warmup": 100,
+    "iterations": 200,
+    "runs": 5
+  }
+}

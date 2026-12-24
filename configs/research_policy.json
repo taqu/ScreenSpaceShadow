@@ -1,0 +1,25 @@
+{
+  "frozen_date": "2026-12-24",
+  "note": "Frozen before any candidate was evaluated. Do not loosen after seeing results.",
+  "equal_reach": {
+    "mask_format": "R32_FLOAT",
+    "max_abs_difference": 0.0,
+    "fallback_tolerance_r8_lsb": 1,
+    "fallback_tolerance_condition": "only if the difference is shown to be floating-point contraction, never a skipped contributing sample",
+    "max_missed_contributing_samples": 0
+  },
+  "speed": {
+    "min_geomean_improvement": 0.05,
+    "max_case_regression": 0.05,
+    "timing_scope": "complete_us",
+    "statistic": "median of per-run medians, paired by case"
+  },
+  "noise": { "max_relative_spread_between_run_medians": 0.05, "tiny_timing_floor_us": 20, "max_idle_gpu_utilization": 15 },
+  "quality_stage": {
+    "max_time_increase": 0.10,
+    "min_relative_error_reduction": 0.10,
+    "max_protected_metric_regression_relative": 0.02,
+    "max_history_masks": 1
+  },
+  "temporal": { "min_relative_residual_reduction": 0.10, "max_lag_frames": 2 }
+}
