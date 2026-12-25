@@ -4,7 +4,9 @@ project(sss_research LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_executable(sss_harness src/main.cpp src/parallel_glue.cpp host/src/parallel.cpp)
+add_executable(sss_harness src/main.cpp src/parallel_glue.cpp src/host_glue.cpp host/src/parallel.cpp host/src/screen_space_shadows.cpp)
+# Upstream's header defines BuildDispatchList out of line; main.cpp already has the original name.
+set_source_files_properties(host/src/screen_space_shadows.cpp TARGET_DIRECTORY sss_harness PROPERTIES COMPILE_DEFINITIONS BuildDispatchList=BuildDispatchListForHost)
 target_include_directories(sss_harness PRIVATE host/include)
 target_compile_options(sss_harness PRIVATE /W4 /WX /permissive- /utf-8)
 target_link_libraries(sss_harness PRIVATE d3d12 dxgi)

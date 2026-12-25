@@ -1,3 +1,19 @@
+# 0.2.0-rc.2 release notes
+
+Qualification of 0.2.0-rc.1 on an RTX 4070 Ti SUPER. Shader, host library and compile manifest are
+unchanged from rc.1; no new algorithm or sample count.
+
+* All 21 packaged permutations passed the D3D12 debug layer and GPU-based validation on the new device.
+* Orthographic light direction (the 0.1.0-rc.1 defect) checked against analytic expectations.
+* Documentation: light-projection contract, write behaviour, and the shader-validator pitfall.
+* Package smoke test: verifies the manifest, compiles in the developer shell, covers more variants.
+* New tested device and timings (docs/benchmarks.md).
+
+**0.1.0-rc.1 is superseded and defective (wrong shadow direction at clip w == 0). Do not ship it.**
+
+Release candidate, not stable: the copyright holder of the original parts and a release commit still
+need the owner's confirmation.
+
 # 0.2.0-rc.1 release notes
 
 ## Changes since 0.1.0-rc.1
@@ -31,7 +47,11 @@
 * Grazing surfaces can show striping; `ignoreEdgePixels` reduces it and thins some shadows.
 
 ## Tested scope
-RTX 4060 Ti (driver 32.0.16.1088), Intel UHD 770 (driver 32.0.101.7088, original and parallel paths;
+0.2.0-rc.2: RTX 4070 Ti SUPER (driver 32.0.16.1088, all packaged configurations) and Intel UHD 770
+(driver 32.0.101.7092, original and parallel paths); DXC 1.8.0.4907 with Windows SDK validator
+1.9.2602.17; reversed-Z only.
+
+0.2.0-rc.1: RTX 4060 Ti (driver 32.0.16.1088), Intel UHD 770 (driver 32.0.101.7088, original and parallel paths;
 it has no 64-bit integers, so no owned mode). RTX 4070 Ti SUPER: not run for this version, DXC 1.9.0.5512,
 reversed-Z only, sample counts 12, 13, 16, 32, 60, 63, 128, 256. Performance was measured on the
 RTX 4060 Ti only. Devices with a variable wave size use the original path.

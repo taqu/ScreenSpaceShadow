@@ -16,6 +16,8 @@
 #pragma warning(pop)
 
 void harnessParallelDispatch(const float lightProjection[4], unsigned width, unsigned height, float lightCoordinate[4], unsigned groups[3]);
+void harnessHostDispatch(const float lightProjection[4], unsigned width, unsigned height, bool owned, float lightCoordinate[4], int& count,
+                         int (*groups)[3], int (*waveOffsets)[2]);
 
 using namespace sss;
 
@@ -244,6 +246,19 @@ Setup makeSetup(const Job& job)
     c.biasConstant = job.real("bias_const", 0);
     c.biasSlope = job.real("bias_slope", 0);
     c.biasMax = job.real("bias_max", 0.01f);
+    // host=1: list and light coordinate come from the shipping host library, not the calls above.
+    if (job.num("host", 0) && variant.find("par") == std::string::npos)
+    {
+        int groups[8][3], offsets[8][2];
+        s.dispatches = {};
+        harnessHostDispatch(lp, s.w, s.h, variant.find("own") != std::string::npos, c.light, s.dispatches.DispatchCount, groups, offsets);
+        for (int i = 0; i < s.dispatches.DispatchCount; i++)
+        {
+            std::memcpy(s.dispatches.Dispatch[i].WaveCount, groups[i], sizeof(groups[i]));
+            std::memcpy(s.dispatches.Dispatch[i].WaveOffset_Shader, offsets[i], sizeof(offsets[i]));
+        }
+        std::memcpy(s.dispatches.LightCoordinate_Shader, c.light, sizeof(c.light));
+    }
     // "par" kernels: one sheared-grid dispatch built by the host (clip w must be 0).
     if (variant.find("par") != std::string::npos)
     {
@@ -956,14 +971,18 @@ public:
         key << job.str("scene", "box") << ':' << job.num("seed", 1) << ':' << s.w << 'x' << s.h << ':' << s.cam.pos.x << ',' << s.cam.pos.y << ','
             << s.cam.pos.z << ':' << s.cam.target.x << ',' << s.cam.target.y << ',' << s.cam.target.z;
         lastDepthKey = key.str();
+        if (job.kv.count("depth_in")) // analytic input written by a test (same format as depth_out)
+            lastDepthKey = job.str("depth_in") + ':' + std::to_string(s.w) + 'x' + std::to_string(s.h);
         auto it = depthCache.find(lastDepthKey);
         if (it != depthCache.end())
             return it->second;
+        if (depthCache.size() > 4)
+            depthCache.clear();
+        if (job.kv.count("depth_in"))
+            return depthCache[lastDepthKey] = readRaw(job.str("depth_in"), s.w, s.h);
         Scene scene;
         if (!makeScene(job.str("scene", "box"), job.num("seed", 1), scene))
             throw std::runtime_error("unknown scene " + job.str("scene"));
-        if (depthCache.size() > 4)
-            depthCache.clear();
         return depthCache[lastDepthKey] = renderDepth(scene, s.cam, s.w, s.h);
     }
     std::string lastDepthKey;
@@ -1449,7 +1468,20 @@ public:
         check(g.device->CreateQueryHeap(&qd, IID_PPV_ARGS(&queries)), "CreateQueryHeap");
         ComPtr<ID3D12Resource> results = g.buffer(kBatch * 4 * 8, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST);
 
+        // alternate=1: consecutive iterations use different depth and mask resources.
+        Frame second;
+        const bool alternate = job.num("alternate", 0) != 0;
+        if (alternate)
+        {
+            for (const auto& [name, spec] : specs) // the second set has no owner buffer or pyramid
+                if (isDeterministic(spec) || !spec.far.empty() || !spec.temporal.empty())
+                    throw std::runtime_error("alternate=1 supports near-field kernels only: " + name);
+            second = createFrame(g, s.w, s.h, DXGI_FORMAT_R8_UNORM, false);
+            uploadDepth(g, second, depth);
+        }
+
         int frameIndex = 0;
+        uint32_t iteration = 0; // counts across command lists, so batches keep alternating
         auto record = [&](const Spec& spec, const Setup& dispatchSetup, int count, bool timed) {
             bindCommon(g, f);
             TemporalConstants temporal{};
@@ -1464,17 +1496,20 @@ public:
                 clearOwner(g, f);
             for (int i = 0; i < count; i++)
             {
+                Frame& target = alternate && (iteration++ & 1) ? second : f;
+                if (alternate)
+                    bindCommon(g, target);
                 if (timed)
                     g.list->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, i * 4);
-                clearMask(g, f, 1.0f);
+                clearMask(g, target, 1.0f);
                 if (timed)
                     g.list->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, i * 4 + 1);
-                recordSpatial(g, job, dispatchSetup, f, spec);
+                recordSpatial(g, job, dispatchSetup, target, spec);
                 if (!spec.temporal.empty())
                     recordTemporal(g, f, spec, temporal, frameIndex++ & 1);
                 if (timed)
                     g.list->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, i * 4 + 2);
-                g.uavBarrier(f.mask.Get());
+                g.uavBarrier(target.mask.Get());
                 if (timed)
                     g.list->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, i * 4 + 3);
             }
@@ -1581,7 +1616,7 @@ public:
     {
         std::ostringstream o;
         const AdapterInfo& a = g.adapterInfo;
-        o << "{\"adapter\":\"" << a.name << "\",\"vendor\":" << a.vendorId << ",\"device\":" << a.deviceId << ",\"driver\":\"" << a.driver
+        o << "{\"adapter\":\"" << a.name << "\",\"vendor\":" << a.vendorId << ",\"device\":" << a.deviceId << ",\"luid\":" << a.luid << ",\"driver\":\"" << a.driver
           << "\",\"shader_model\":\"" << (a.shaderModel >> 4) << '.' << (a.shaderModel & 15) << "\",\"wave_ops\":" << (a.waveOps ? "true" : "false")
           << ",\"wave_min\":" << a.waveMin << ",\"wave_max\":" << a.waveMax << ",\"timer_hz\":" << g.timestampFrequency;
         for (const char* name : {"probe_default", "probe_wave32"})

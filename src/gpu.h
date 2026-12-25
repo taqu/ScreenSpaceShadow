@@ -35,6 +35,7 @@ struct AdapterInfo
 {
     std::string name, driver;
     uint32_t vendorId = 0, deviceId = 0;
+    uint64_t luid = 0; // valid until reboot
     uint32_t shaderModel = 0, waveMin = 0, waveMax = 0;
     bool waveOps = false, int64Ops = false;
 };
@@ -84,6 +85,7 @@ public:
                 adapterInfo.name = name;
                 adapterInfo.vendorId = d.VendorId;
                 adapterInfo.deviceId = d.DeviceId;
+                adapterInfo.luid = uint64_t(uint32_t(d.AdapterLuid.HighPart)) << 32 | d.AdapterLuid.LowPart;
                 break;
             }
         }

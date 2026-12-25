@@ -23,6 +23,13 @@ All use `numthreads(64,1,1)` with 64-wide logical sharing (on a 32-lane device a
 Other sample counts are compile errors, and the host rejects them without rounding. N is a sample
 count along the projected ray (about one sample per pixel of major-axis distance), not a distance.
 
+## Which configuration writes what
+| Configuration | Writers per pixel | Repeatable | Pixels never written (clear the mask to 1) |
+| --- | --- | --- | --- |
+| Default finite (original and min/max) | one or more (inherited) | no | background with early out; an edge column for some light positions (inherited) |
+| Parallel | exactly one | yes | background with early out |
+| Owned (opt-in) | one | yes | the pixel under an on-screen light; background with early out |
+
 ## Ownership
 * **Parallel rays** write every pixel exactly once by construction (integer lattice, no atomics).
 * **Owned** (`SSS_OWNED=1`) does the same for finite lights whose screen position is within
