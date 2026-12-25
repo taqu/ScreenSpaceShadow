@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.25)
+project(screen_space_shadows VERSION 0.2.0 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+include(release/product.cmake)
+enable_testing()
+add_test(NAME selection COMMAND sss_selection_test ${CMAKE_BINARY_DIR}/shaders)

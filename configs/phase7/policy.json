@@ -1,0 +1,33 @@
+{
+ "version": "p7-v1",
+ "frozen_date": "2026-12-25",
+ "performance": {
+  "metric": "complete_median_us",
+  "refactor_geomean_max": 1.02,
+  "refactor_worst_case_max": 1.05,
+  "extended_min_speedup_vs_original_geomean": 0.05,
+  "max_run_spread": 0.05,
+  "warmup": 100,
+  "iterations": 200,
+  "runs": 5
+ },
+ "samples": {
+  "short_legal": "12..63",
+  "short_shipped": [
+   16,
+   32,
+   60
+  ],
+  "extended": [
+   128,
+   256
+  ]
+ },
+ "ownership": "excluded unless the adjacent-receiver values are resolved or a predeclared error policy exists (plan 8.3)",
+ "correctness": {
+  "dxil_identity": "instruction stream identical to the control, or every difference explained and tested",
+  "rejected_contributing_samples": 0,
+  "new_unwritten_valid": 0,
+  "mask_value_not_a_writer_value": 0
+ }
+}

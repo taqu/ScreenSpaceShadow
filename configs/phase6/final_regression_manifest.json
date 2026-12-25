@@ -1,0 +1,375 @@
+{
+ "version": "p6-v1",
+ "set": "final",
+ "frozen_date": "2026-12-25",
+ "cases": [
+  {
+   "id": "final-stairs-50021",
+   "family": "stairs",
+   "scene": "stairs",
+   "seed": 50021,
+   "cam": [
+    -1.2,
+    2.6,
+    -4.8
+   ],
+   "target": [
+    0.2,
+    0.3,
+    1.8
+   ],
+   "light": [
+    0.35,
+    0.5,
+    0.7
+   ],
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "id": "final-stairs-50022",
+   "family": "stairs",
+   "scene": "stairs",
+   "seed": 50022,
+   "cam": [
+    2.4,
+    4.2,
+    -3.8
+   ],
+   "target": [
+    -0.2,
+    0,
+    2.5
+   ],
+   "light": [
+    0.15,
+    0.9,
+    0.25
+   ],
+   "w": 1279,
+   "h": 719
+  },
+  {
+   "id": "final-fence-50021",
+   "family": "fence",
+   "scene": "fence",
+   "seed": 50021,
+   "cam": [
+    2.4,
+    4.2,
+    -3.8
+   ],
+   "target": [
+    -0.2,
+    0,
+    2.5
+   ],
+   "light": [
+    -0.9,
+    0.3,
+    -0.2
+   ],
+   "w": 1279,
+   "h": 719
+  },
+  {
+   "id": "final-fence-50022",
+   "family": "fence",
+   "scene": "fence",
+   "seed": 50022,
+   "cam": [
+    -1.2,
+    2.6,
+    -4.8
+   ],
+   "target": [
+    0.2,
+    0.3,
+    1.8
+   ],
+   "light": [
+    -0.5,
+    0.25,
+    0.9
+   ],
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "id": "final-pipes-50021",
+   "family": "pipes",
+   "scene": "pipes",
+   "seed": 50021,
+   "cam": [
+    -1.2,
+    2.6,
+    -4.8
+   ],
+   "target": [
+    0.2,
+    0.3,
+    1.8
+   ],
+   "light": [
+    0.15,
+    0.9,
+    0.25
+   ],
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "id": "final-pipes-50022",
+   "family": "pipes",
+   "scene": "pipes",
+   "seed": 50022,
+   "cam": [
+    2.4,
+    4.2,
+    -3.8
+   ],
+   "target": [
+    -0.2,
+    0,
+    2.5
+   ],
+   "light": [
+    0.35,
+    0.5,
+    0.7
+   ],
+   "w": 1279,
+   "h": 719
+  },
+  {
+   "id": "final-foliage-50021",
+   "family": "foliage",
+   "scene": "foliage",
+   "seed": 50021,
+   "cam": [
+    2.4,
+    4.2,
+    -3.8
+   ],
+   "target": [
+    -0.2,
+    0,
+    2.5
+   ],
+   "light": [
+    -0.5,
+    0.25,
+    0.9
+   ],
+   "w": 1279,
+   "h": 719
+  },
+  {
+   "id": "final-foliage-50022",
+   "family": "foliage",
+   "scene": "foliage",
+   "seed": 50022,
+   "cam": [
+    -1.2,
+    2.6,
+    -4.8
+   ],
+   "target": [
+    0.2,
+    0.3,
+    1.8
+   ],
+   "light": [
+    -0.9,
+    0.3,
+    -0.2
+   ],
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "id": "final-terrain-50021",
+   "family": "terrain",
+   "scene": "terrain",
+   "seed": 50021,
+   "cam": [
+    -1.2,
+    2.6,
+    -4.8
+   ],
+   "target": [
+    0.2,
+    0.3,
+    1.8
+   ],
+   "light": [
+    0.35,
+    0.5,
+    0.7
+   ],
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "id": "final-terrain-50022",
+   "family": "terrain",
+   "scene": "terrain",
+   "seed": 50022,
+   "cam": [
+    2.4,
+    4.2,
+    -3.8
+   ],
+   "target": [
+    -0.2,
+    0,
+    2.5
+   ],
+   "light": [
+    0.15,
+    0.9,
+    0.25
+   ],
+   "w": 1279,
+   "h": 719
+  },
+  {
+   "id": "final-interior-50021",
+   "family": "interior",
+   "scene": "interior",
+   "seed": 50021,
+   "cam": [
+    2.4,
+    4.2,
+    -3.8
+   ],
+   "target": [
+    -0.2,
+    0,
+    2.5
+   ],
+   "light": [
+    -0.9,
+    0.3,
+    -0.2
+   ],
+   "w": 1279,
+   "h": 719
+  },
+  {
+   "id": "final-interior-50022",
+   "family": "interior",
+   "scene": "interior",
+   "seed": 50022,
+   "cam": [
+    -1.2,
+    2.6,
+    -4.8
+   ],
+   "target": [
+    0.2,
+    0.3,
+    1.8
+   ],
+   "light": [
+    -0.5,
+    0.25,
+    0.9
+   ],
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "id": "final-contact-50021",
+   "family": "contact",
+   "scene": "contact",
+   "seed": 50021,
+   "cam": [
+    -1.2,
+    2.6,
+    -4.8
+   ],
+   "target": [
+    0.2,
+    0.3,
+    1.8
+   ],
+   "light": [
+    0.15,
+    0.9,
+    0.25
+   ],
+   "w": 1920,
+   "h": 1080
+  },
+  {
+   "id": "final-contact-50022",
+   "family": "contact",
+   "scene": "contact",
+   "seed": 50022,
+   "cam": [
+    2.4,
+    4.2,
+    -3.8
+   ],
+   "target": [
+    -0.2,
+    0,
+    2.5
+   ],
+   "light": [
+    0.35,
+    0.5,
+    0.7
+   ],
+   "w": 1279,
+   "h": 719
+  },
+  {
+   "id": "final-stack-50021",
+   "family": "stack",
+   "scene": "stack",
+   "seed": 50021,
+   "cam": [
+    2.4,
+    4.2,
+    -3.8
+   ],
+   "target": [
+    -0.2,
+    0,
+    2.5
+   ],
+   "light": [
+    -0.5,
+    0.25,
+    0.9
+   ],
+   "w": 1279,
+   "h": 719
+  },
+  {
+   "id": "final-stack-50022",
+   "family": "stack",
+   "scene": "stack",
+   "seed": 50022,
+   "cam": [
+    -1.2,
+    2.6,
+    -4.8
+   ],
+   "target": [
+    0.2,
+    0.3,
+    1.8
+   ],
+   "light": [
+    -0.9,
+    0.3,
+    -0.2
+   ],
+   "w": 1920,
+   "h": 1080
+  }
+ ]
+}

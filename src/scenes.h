@@ -43,9 +43,18 @@ struct Box
     Vec3 lo, hi;
 };
 
+// Finite capped cylinder with an axis-aligned axis (0 = x, 1 = y, 2 = z).
+struct Cylinder
+{
+    Vec3 centre;
+    float radius, halfLength;
+    int axis;
+};
+
 struct Scene
 {
     std::vector<Box> boxes;
+    std::vector<Cylinder> cylinders;
     bool ground = true;
     float slopeZ = 0;      // ground height = max(0, (z - 2) * slopeZ)
     float noise = 0;       // per-pixel relative view-depth noise
@@ -55,6 +64,170 @@ struct Scene
 inline void addBox(Scene& s, float cx, float cz, float sx, float sy, float sz, float y0 = 0)
 {
     s.boxes.push_back({{cx - sx * 0.5f, y0, cz - sz * 0.5f}, {cx + sx * 0.5f, y0 + sy, cz + sz * 0.5f}});
+}
+
+inline float component(Vec3 v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
+
+inline Box bounds(const Cylinder& c)
+{
+    float e[3] = {c.radius, c.radius, c.radius};
+    e[c.axis] = c.halfLength;
+    return {{c.centre.x - e[0], c.centre.y - e[1], c.centre.z - e[2]}, {c.centre.x + e[0], c.centre.y + e[1], c.centre.z + e[2]}};
+}
+
+// Returns the ray parameter of the nearest hit at t >= 0, or a negative value.
+inline float intersectCylinder(const Cylinder& c, Vec3 o, Vec3 d)
+{
+    const int k = c.axis, i = (k + 1) % 3, j = (k + 2) % 3;
+    const Vec3 r = o - c.centre;
+    const float oi = component(r, i), oj = component(r, j), ok = component(r, k);
+    const float di = component(d, i), dj = component(d, j), dk = component(d, k);
+    float best = -1.0f;
+    auto take = [&](float t) {
+        if (t >= 0 && (best < 0 || t < best))
+            best = t;
+    };
+    const float a = di * di + dj * dj, b = oi * di + oj * dj, q = oi * oi + oj * oj - c.radius * c.radius;
+    if (a > 1e-12f && b * b - a * q >= 0)
+    {
+        const float root = std::sqrt(b * b - a * q);
+        for (float t : {(-b - root) / a, (-b + root) / a})
+            if (std::fabs(ok + dk * t) <= c.halfLength)
+                take(t);
+    }
+    if (std::fabs(dk) > 1e-12f)
+        for (float cap : {-c.halfLength, c.halfLength})
+        {
+            const float t = (cap - ok) / dk;
+            const float x = oi + di * t, y = oj + dj * t;
+            if (x * x + y * y <= c.radius * c.radius)
+                take(t);
+        }
+    return best;
+}
+
+// Phase 6 scene families (configs/phase6). Geometry is original and seeded.
+inline bool makePhase6Scene(const std::string& name, Rng& r, Scene& s)
+{
+    if (name == "stairs") // two flights with thin hand rails
+    {
+        for (int side = -1; side <= 1; side += 2)
+        {
+            const float x = side * r.range(1.2f, 2.0f), rise = r.range(0.09f, 0.16f), run = r.range(0.25f, 0.45f);
+            for (int i = 0; i < 8; i++)
+                addBox(s, x, 0.4f + run * i, 1.4f, rise * (i + 1), run);
+            for (int i = 0; i < 8; i += 2)
+                addBox(s, x + side * 0.75f, 0.4f + run * i, 0.035f, rise * (i + 1) + 0.6f, 0.035f);
+        }
+        return true;
+    }
+    if (name == "fence") // slats and rails
+    {
+        for (int row = 0; row < 3; row++)
+        {
+            const float z = r.range(-0.6f, 0.2f) + row * r.range(1.6f, 2.4f), pitch = r.range(0.16f, 0.3f), h = r.range(0.5f, 1.2f);
+            const float width = r.range(0.02f, 0.06f);
+            for (float x = -3.4f; x < 3.4f; x += pitch)
+                addBox(s, x + r.range(-0.02f, 0.02f), z, width, h, 0.025f);
+            addBox(s, 0.0f, z, 6.8f, 0.05f, 0.03f, h * 0.6f);
+        }
+        return true;
+    }
+    if (name == "pipes") // vertical posts and raised horizontal pipes
+    {
+        for (int i = 0; i < 16; i++)
+        {
+            const float radius = r.range(0.012f, 0.07f), h = r.range(0.5f, 1.8f);
+            s.cylinders.push_back({{r.range(-3.2f, 3.2f), h * 0.5f, r.range(-0.8f, 5.0f)}, radius, h * 0.5f, 1});
+        }
+        for (int i = 0; i < 5; i++)
+            s.cylinders.push_back({{r.range(-1.0f, 1.0f), r.range(0.25f, 1.1f), -0.2f + 1.1f * i + r.range(-0.2f, 0.2f)},
+                                   r.range(0.02f, 0.09f), r.range(0.8f, 2.5f), i & 1 ? 2 : 0});
+        return true;
+    }
+    if (name == "foliage") // cut-out clumps of small leaves on thin stems
+    {
+        for (int bush = 0; bush < 9; bush++)
+        {
+            const float x = r.range(-3.0f, 3.0f), z = r.range(-0.6f, 4.8f), h = r.range(0.35f, 1.1f);
+            addBox(s, x, z, 0.03f, h, 0.03f);
+            for (int leaf = 0; leaf < 45; leaf++)
+                addBox(s, x + r.range(-0.35f, 0.35f), z + r.range(-0.35f, 0.35f), r.range(0.04f, 0.11f), 0.012f,
+                       r.range(0.04f, 0.11f), h * r.range(0.55f, 1.25f));
+        }
+        return true;
+    }
+    if (name == "terrain") // uneven heightfield with rocks
+    {
+        const float phase = r.range(0.0f, 6.28f), fx = r.range(0.7f, 1.3f), fz = r.range(0.6f, 1.2f);
+        for (int iz = 0; iz < 28; iz++)
+            for (int ix = 0; ix < 32; ix++)
+            {
+                const float x = -4.0f + 0.25f * ix, z = -1.5f + 0.25f * iz;
+                const float h = 0.18f * (1.0f + std::sin(x * fx + phase)) * (1.0f + std::cos(z * fz)) + r.range(0.0f, 0.04f);
+                addBox(s, x, z, 0.251f, h + 0.01f, 0.251f);
+            }
+        for (int i = 0; i < 12; i++)
+            addBox(s, r.range(-3.0f, 3.0f), r.range(-0.5f, 4.5f), r.range(0.1f, 0.3f), r.range(0.4f, 1.0f), r.range(0.1f, 0.3f));
+        return true;
+    }
+    if (name == "interior") // room with tables on thin legs, shelves and clutter
+    {
+        addBox(s, 0.0f, 5.6f, 7.0f, 2.2f, 0.2f);
+        addBox(s, -3.6f, 2.5f, 0.2f, 2.2f, 6.0f);
+        for (int t = 0; t < 4; t++)
+        {
+            const float x = -2.4f + 1.6f * t + r.range(-0.2f, 0.2f), z = r.range(0.0f, 3.2f), h = r.range(0.45f, 0.8f);
+            addBox(s, x, z, 1.0f, 0.05f, 0.7f, h);
+            for (int leg = 0; leg < 4; leg++)
+                addBox(s, x + (leg & 1 ? 0.45f : -0.45f), z + (leg & 2 ? 0.3f : -0.3f), 0.045f, h, 0.045f);
+            for (int c = 0; c < 3; c++)
+                addBox(s, x + r.range(-0.4f, 0.4f), z + r.range(-0.25f, 0.25f), r.range(0.06f, 0.18f), r.range(0.08f, 0.3f),
+                       r.range(0.06f, 0.18f), h + 0.05f);
+        }
+        for (int shelf = 0; shelf < 3; shelf++)
+            addBox(s, 1.2f, 5.3f, 3.0f, 0.04f, 0.4f, 0.5f + 0.5f * shelf);
+        return true;
+    }
+    if (name == "contact") // small close occluders next to distant surfaces
+    {
+        addBox(s, 0.0f, 5.0f, 6.0f, 1.6f, 0.2f);
+        for (int i = 0; i < 40; i++)
+        {
+            const float size = r.range(0.04f, 0.2f);
+            addBox(s, r.range(-2.8f, 2.8f), r.range(-0.8f, 3.6f), size, size * r.range(0.3f, 1.5f), size);
+        }
+        for (int i = 0; i < 8; i++) // slabs hovering just above the ground
+            addBox(s, r.range(-2.5f, 2.5f), r.range(-0.5f, 3.5f), 0.4f, 0.04f, 0.3f, r.range(0.03f, 0.12f));
+        return true;
+    }
+    if (name == "stack") // stacked blocks and tall thick/thin blockers
+    {
+        for (int pile = 0; pile < 7; pile++)
+        {
+            const float x = r.range(-3.0f, 3.0f), z = r.range(-0.4f, 4.6f);
+            float y = 0, size = r.range(0.35f, 0.7f);
+            for (int i = 0; i < 4; i++)
+            {
+                const float h = r.range(0.1f, 0.3f);
+                addBox(s, x + r.range(-0.08f, 0.08f), z + r.range(-0.08f, 0.08f), size, h, size, y);
+                y += h;
+                size *= 0.75f;
+            }
+        }
+        for (int i = 0; i < 6; i++)
+            addBox(s, r.range(-3.5f, 3.5f), r.range(1.0f, 6.0f), i & 1 ? 0.04f : 0.4f, r.range(1.4f, 2.4f), i & 1 ? 0.04f : 0.4f);
+        return true;
+    }
+    if (name == "split") // thin posts: shadow lengths from a few pixels to far past the near/far split
+    {
+        for (int row = 0; row < 6; row++)
+            for (int i = 0; i < 14; i++)
+                addBox(s, -3.0f + 0.45f * i + r.range(-0.1f, 0.1f), -0.4f + 0.9f * row + r.range(-0.15f, 0.15f), i % 3 ? 0.012f : 0.1f,
+                       r.range(0.04f, 0.6f), 0.015f);
+        return true;
+    }
+    return false;
 }
 
 inline bool makeScene(const std::string& name, uint32_t seed, Scene& s)
@@ -124,7 +297,7 @@ inline bool makeScene(const std::string& name, uint32_t seed, Scene& s)
         }
         return true;
     }
-    return false;
+    return makePhase6Scene(name, r, s);
 }
 
 struct Camera
@@ -200,7 +373,10 @@ inline std::vector<float> renderDepth(const Scene& s, const Camera& c, int w, in
         int x0, y0, x1, y1;
     };
     std::vector<Rect> rects;
-    for (const Box& b : s.boxes)
+    std::vector<Box> proxies = s.boxes;
+    for (const Cylinder& cy : s.cylinders)
+        proxies.push_back(bounds(cy));
+    for (const Box& b : proxies)
     {
         float x0 = 1e30f, y0 = 1e30f, x1 = -1e30f, y1 = -1e30f;
         bool clipped = false;
@@ -264,7 +440,8 @@ inline std::vector<float> renderDepth(const Scene& s, const Camera& c, int w, in
                     {
                         if (x < rects[i].x0 || x > rects[i].x1)
                             continue;
-                        const float tb = intersectBox(s.boxes[i], c.pos, inv);
+                        const float tb = i < s.boxes.size() ? intersectBox(s.boxes[i], c.pos, inv)
+                                                            : intersectCylinder(s.cylinders[i - s.boxes.size()], c.pos, d);
                         if (tb >= 0)
                             best = std::min(best, tb);
                     }

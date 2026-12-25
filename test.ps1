@@ -10,3 +10,10 @@ Invoke-Step python tools/benchmark/sssbench.py correctness --phase phase2 --vari
 Invoke-Step python tools/benchmark/phases.py hiz
 Invoke-Step python tools/benchmark/phases.py adaptive
 Invoke-Step python tools/benchmark/phases.py temporal
+Invoke-Step python tools/benchmark/phase6.py correctness
+Invoke-Step python tools/benchmark/phase6_1.py correctness
+Invoke-Step build/sss_selection_test.exe build/shaders
+Invoke-Step python tools/benchmark/phase7.py correctness
+Invoke-Step python tools/benchmark/phase71.py parallel
+Invoke-Step python tools/benchmark/phase71.py ownership
+Invoke-Step python tools/benchmark/phase71.py jitter

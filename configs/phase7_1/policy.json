@@ -1,0 +1,15 @@
+{
+  "id": "p71-v1",
+  "frozen": "2026-12-25",
+  "reference": "outputs/phase7_1/reference/frozen.json",
+  "timing": {"metric": "complete_median_us", "warmup": 100, "iterations": 200, "runs": 5, "aa_spread": 0.05,
+             "retained_geomean_max": 1.02, "retained_worst_max": 1.05, "speed_adoption_min_gain": 0.05},
+  "parallel": {"oracle_tolerance_lsb": 2, "oracle_max_outlier_fraction": 0.0002, "writers_per_pixel": 1,
+               "repeats": 10, "minmax_equals_original": "bit exact"},
+  "ownership": {"writers_per_pixel": 1, "receiver_mismatch": 0, "repeats": 10, "oracle_tolerance_lsb": 2,
+                "oracle_max_outlier_fraction": 0.0002, "default": "off; opt-in only if every item passes"},
+  "samples": {"tight_read_count": "output equal to upstream writers; adopt if no retained-timing regression",
+              "new_counts": "adopt only with >= 5 % gain over the tight same-preset kernel"},
+  "jitter": {"default": "off", "disabled_dxil": "identical to the non-jitter permutation",
+             "adopt_opt_in": "8-frame accumulated error to the march reference improves >= 5 % and single-frame error worsens <= 20 %; otherwise research only"}
+}

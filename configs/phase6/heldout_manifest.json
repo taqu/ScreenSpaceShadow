@@ -1,0 +1,559 @@
+{
+ "version": "p6-v1",
+ "set": "heldout",
+ "frozen_date": "2026-12-25",
+ "cases": [
+  {
+   "id": "heldout-stairs-9101",
+   "family": "stairs",
+   "scene": "stairs",
+   "seed": 9101,
+   "cam": [
+    1.6,
+    2.0,
+    -4.0
+   ],
+   "target": [
+    -0.4,
+    0.4,
+    2.6
+   ],
+   "light": [
+    -0.7,
+    0.45,
+    0.3
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "heldout-stairs-9102",
+   "family": "stairs",
+   "scene": "stairs",
+   "seed": 9102,
+   "cam": [
+    -2.1,
+    3.4,
+    -4.6
+   ],
+   "target": [
+    0.3,
+    0.2,
+    2.4
+   ],
+   "light": [
+    -0.3,
+    0.8,
+    -0.5
+   ],
+   "w": 1921,
+   "h": 1081
+  },
+  {
+   "id": "heldout-stairs-9103",
+   "family": "stairs",
+   "scene": "stairs",
+   "seed": 9103,
+   "cam": [
+    0.3,
+    1.4,
+    -3.6
+   ],
+   "target": [
+    0,
+    0.5,
+    2.8
+   ],
+   "light": [
+    -0.15,
+    0.2,
+    1.0
+   ],
+   "w": 1366,
+   "h": 768
+  },
+  {
+   "id": "heldout-fence-9101",
+   "family": "fence",
+   "scene": "fence",
+   "seed": 9101,
+   "cam": [
+    -2.1,
+    3.4,
+    -4.6
+   ],
+   "target": [
+    0.3,
+    0.2,
+    2.4
+   ],
+   "light": [
+    0.45,
+    0.35,
+    0.85
+   ],
+   "w": 1921,
+   "h": 1081
+  },
+  {
+   "id": "heldout-fence-9102",
+   "family": "fence",
+   "scene": "fence",
+   "seed": 9102,
+   "cam": [
+    0.3,
+    1.4,
+    -3.6
+   ],
+   "target": [
+    0,
+    0.5,
+    2.8
+   ],
+   "light": [
+    0.8,
+    0.5,
+    -0.35
+   ],
+   "w": 1366,
+   "h": 768
+  },
+  {
+   "id": "heldout-fence-9103",
+   "family": "fence",
+   "scene": "fence",
+   "seed": 9103,
+   "cam": [
+    1.6,
+    2.0,
+    -4.0
+   ],
+   "target": [
+    -0.4,
+    0.4,
+    2.6
+   ],
+   "light": [
+    -0.7,
+    0.45,
+    0.3
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "heldout-pipes-9101",
+   "family": "pipes",
+   "scene": "pipes",
+   "seed": 9101,
+   "cam": [
+    0.3,
+    1.4,
+    -3.6
+   ],
+   "target": [
+    0,
+    0.5,
+    2.8
+   ],
+   "light": [
+    -0.3,
+    0.8,
+    -0.5
+   ],
+   "w": 1366,
+   "h": 768
+  },
+  {
+   "id": "heldout-pipes-9102",
+   "family": "pipes",
+   "scene": "pipes",
+   "seed": 9102,
+   "cam": [
+    1.6,
+    2.0,
+    -4.0
+   ],
+   "target": [
+    -0.4,
+    0.4,
+    2.6
+   ],
+   "light": [
+    -0.15,
+    0.2,
+    1.0
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "heldout-pipes-9103",
+   "family": "pipes",
+   "scene": "pipes",
+   "seed": 9103,
+   "cam": [
+    -2.1,
+    3.4,
+    -4.6
+   ],
+   "target": [
+    0.3,
+    0.2,
+    2.4
+   ],
+   "light": [
+    0.45,
+    0.35,
+    0.85
+   ],
+   "w": 1921,
+   "h": 1081
+  },
+  {
+   "id": "heldout-foliage-9101",
+   "family": "foliage",
+   "scene": "foliage",
+   "seed": 9101,
+   "cam": [
+    1.6,
+    2.0,
+    -4.0
+   ],
+   "target": [
+    -0.4,
+    0.4,
+    2.6
+   ],
+   "light": [
+    0.8,
+    0.5,
+    -0.35
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "heldout-foliage-9102",
+   "family": "foliage",
+   "scene": "foliage",
+   "seed": 9102,
+   "cam": [
+    -2.1,
+    3.4,
+    -4.6
+   ],
+   "target": [
+    0.3,
+    0.2,
+    2.4
+   ],
+   "light": [
+    -0.7,
+    0.45,
+    0.3
+   ],
+   "w": 1921,
+   "h": 1081
+  },
+  {
+   "id": "heldout-foliage-9103",
+   "family": "foliage",
+   "scene": "foliage",
+   "seed": 9103,
+   "cam": [
+    0.3,
+    1.4,
+    -3.6
+   ],
+   "target": [
+    0,
+    0.5,
+    2.8
+   ],
+   "light": [
+    -0.3,
+    0.8,
+    -0.5
+   ],
+   "w": 1366,
+   "h": 768
+  },
+  {
+   "id": "heldout-terrain-9101",
+   "family": "terrain",
+   "scene": "terrain",
+   "seed": 9101,
+   "cam": [
+    -2.1,
+    3.4,
+    -4.6
+   ],
+   "target": [
+    0.3,
+    0.2,
+    2.4
+   ],
+   "light": [
+    -0.15,
+    0.2,
+    1.0
+   ],
+   "w": 1921,
+   "h": 1081
+  },
+  {
+   "id": "heldout-terrain-9102",
+   "family": "terrain",
+   "scene": "terrain",
+   "seed": 9102,
+   "cam": [
+    0.3,
+    1.4,
+    -3.6
+   ],
+   "target": [
+    0,
+    0.5,
+    2.8
+   ],
+   "light": [
+    0.45,
+    0.35,
+    0.85
+   ],
+   "w": 1366,
+   "h": 768
+  },
+  {
+   "id": "heldout-terrain-9103",
+   "family": "terrain",
+   "scene": "terrain",
+   "seed": 9103,
+   "cam": [
+    1.6,
+    2.0,
+    -4.0
+   ],
+   "target": [
+    -0.4,
+    0.4,
+    2.6
+   ],
+   "light": [
+    0.8,
+    0.5,
+    -0.35
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "heldout-interior-9101",
+   "family": "interior",
+   "scene": "interior",
+   "seed": 9101,
+   "cam": [
+    0.3,
+    1.4,
+    -3.6
+   ],
+   "target": [
+    0,
+    0.5,
+    2.8
+   ],
+   "light": [
+    -0.7,
+    0.45,
+    0.3
+   ],
+   "w": 1366,
+   "h": 768
+  },
+  {
+   "id": "heldout-interior-9102",
+   "family": "interior",
+   "scene": "interior",
+   "seed": 9102,
+   "cam": [
+    1.6,
+    2.0,
+    -4.0
+   ],
+   "target": [
+    -0.4,
+    0.4,
+    2.6
+   ],
+   "light": [
+    -0.3,
+    0.8,
+    -0.5
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "heldout-interior-9103",
+   "family": "interior",
+   "scene": "interior",
+   "seed": 9103,
+   "cam": [
+    -2.1,
+    3.4,
+    -4.6
+   ],
+   "target": [
+    0.3,
+    0.2,
+    2.4
+   ],
+   "light": [
+    -0.15,
+    0.2,
+    1.0
+   ],
+   "w": 1921,
+   "h": 1081
+  },
+  {
+   "id": "heldout-contact-9101",
+   "family": "contact",
+   "scene": "contact",
+   "seed": 9101,
+   "cam": [
+    1.6,
+    2.0,
+    -4.0
+   ],
+   "target": [
+    -0.4,
+    0.4,
+    2.6
+   ],
+   "light": [
+    0.45,
+    0.35,
+    0.85
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "heldout-contact-9102",
+   "family": "contact",
+   "scene": "contact",
+   "seed": 9102,
+   "cam": [
+    -2.1,
+    3.4,
+    -4.6
+   ],
+   "target": [
+    0.3,
+    0.2,
+    2.4
+   ],
+   "light": [
+    0.8,
+    0.5,
+    -0.35
+   ],
+   "w": 1921,
+   "h": 1081
+  },
+  {
+   "id": "heldout-contact-9103",
+   "family": "contact",
+   "scene": "contact",
+   "seed": 9103,
+   "cam": [
+    0.3,
+    1.4,
+    -3.6
+   ],
+   "target": [
+    0,
+    0.5,
+    2.8
+   ],
+   "light": [
+    -0.7,
+    0.45,
+    0.3
+   ],
+   "w": 1366,
+   "h": 768
+  },
+  {
+   "id": "heldout-stack-9101",
+   "family": "stack",
+   "scene": "stack",
+   "seed": 9101,
+   "cam": [
+    -2.1,
+    3.4,
+    -4.6
+   ],
+   "target": [
+    0.3,
+    0.2,
+    2.4
+   ],
+   "light": [
+    -0.3,
+    0.8,
+    -0.5
+   ],
+   "w": 1921,
+   "h": 1081
+  },
+  {
+   "id": "heldout-stack-9102",
+   "family": "stack",
+   "scene": "stack",
+   "seed": 9102,
+   "cam": [
+    0.3,
+    1.4,
+    -3.6
+   ],
+   "target": [
+    0,
+    0.5,
+    2.8
+   ],
+   "light": [
+    -0.15,
+    0.2,
+    1.0
+   ],
+   "w": 1366,
+   "h": 768
+  },
+  {
+   "id": "heldout-stack-9103",
+   "family": "stack",
+   "scene": "stack",
+   "seed": 9103,
+   "cam": [
+    1.6,
+    2.0,
+    -4.0
+   ],
+   "target": [
+    -0.4,
+    0.4,
+    2.6
+   ],
+   "light": [
+    0.45,
+    0.35,
+    0.85
+   ],
+   "w": 1600,
+   "h": 900
+  }
+ ]
+}

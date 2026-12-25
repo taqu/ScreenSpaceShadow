@@ -1,0 +1,11 @@
+{
+  "frozen_before_heldout": true,
+  "selected_on": "tuning manifest",
+  "finalists": {
+    "half": "det/32+hiz/N+half+edges+from8",
+    "full": "det/32+hiz/N+skip0+edges+from4"
+  },
+  "reaches": [128, 256],
+  "far_thickness": 0.01, "far_bias": 0.002, "far_tau": 0.005, "maxlevel": 6,
+  "not_promoted": "N=64 and N=96 (about 3x orig complete-pass time on tuning)"
+}

@@ -24,6 +24,12 @@
 #ifndef ADAPT
 #define ADAPT 0
 #endif
+#ifndef DETERMINISTIC
+#define DETERMINISTIC 0
+#endif
+#ifndef OWNED
+#define OWNED 0
+#endif
 #ifndef DIAG
 #define DIAG 0
 #endif

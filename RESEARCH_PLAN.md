@@ -4,7 +4,7 @@
 
 **Audience:** Coding agents and rendering engineers  
 **Platform:** Windows x64, Direct3D 12, HLSL / Shader Model 6.6+, DXC  
-**Primary GPU:** NVIDIA RTX 4070 Ti SUPER (Wave32)  
+**Primary GPU:** NVIDIA RTX 4060 Ti (Wave32)  
 **Secondary GPU:** Intel UHD 770 (existing baseline fallback; Wave16 on the tested driver)  
 **Execution:** End-to-end, unattended wherever practical.
 

@@ -1,0 +1,16 @@
+Screen Space Shadows 0.2.0-rc.1
+
+This product includes "Bend Studio Screen Space Shadows",
+Copyright 2023 Sony Interactive Entertainment,
+licensed under the Apache License, Version 2.0 (third_party/bend_sss/LICENSE-2.0.txt).
+Upstream: https://www.bendstudio.com/blog/inside-bend-screen-space-shadows/
+
+  third_party/bend_sss/bend_sss_cpu.h   unmodified
+  shaders/ScreenSpaceShadows.hlsl       contains the upstream bend_sss_gpu.h (section 2, unmodified
+                                        apart from the removed "#pragma once", a tighter read count and blocks under SSS_* macros)
+                                        and modifications:
+                                        configuration, wave-local min/max block rejection, bindings
+                                        and entry point.
+
+Original parts are Copyright (c) 2026 taqu, MIT License (LICENSE). The Apache-2.0 terms continue
+to apply to the upstream code and to the file that contains it.

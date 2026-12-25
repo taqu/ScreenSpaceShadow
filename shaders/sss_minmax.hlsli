@@ -28,6 +28,16 @@ bool RejectBounds(float boundMin, float boundMax, float start, float scale)
 }
 #endif
 
+#if DETERMINISTIC
+// Ownership over the stores that actually happen: the lowest writer slot wins. Slots
+// are unique per thread (< 2^24, checked on the CPU), so the value bits never decide.
+RWStructuredBuffer<uint> g_Owner : register(u1);
+#endif
+
+#if OWNED
+#include "ownership.hlsli"
+#endif
+
 #if DIAG
 // Every thread records its own result in a slot that is unique and deterministic
 // (dispatch, group, thread). Several threads may write the same pixel (upstream
@@ -288,16 +298,46 @@ void WriteShadowVariant(DispatchParameters inParameters, int3 inGroupID, int inG
     float result = dot(shadow_value, 0.25);
     result = min(hard_shadow, result);
 
+#if DETERMINISTIC
+    const int2 store = (int2)write_xy;
+    // Root UAVs have no bounds checking: off-screen stores must be dropped here.
+    if (all(store >= 0) && all(store < g_Size))
+    {
+        const uint writer = g_WriterBase
+            + ((uint(inGroupID.z) * g_GroupsY + uint(inGroupID.y)) * g_GroupsX + uint(inGroupID.x)) * WAVE_SIZE
+            + uint(inGroupThreadID);
+        InterlockedMin(g_Owner[uint(store.y) * uint(g_Size.x) + uint(store.x)],
+                       (writer << 8) | uint(saturate(result) * 255.0 + 0.5));
+    }
+#elif OWNED
+    // All lanes did the shared loads and barriers above; only the store is gated.
+    const int2 ringPoint = RingPoint(inGroupID);
+    const int threadStep = inGroupThreadID ^ (inParameters.LightCoordinate.w > 0 ? 0 : WAVE_SIZE - 1);
+    const int2 ownedXY = OwnedPixel(ringPoint, threadStep);
+    const bool stores = all(ownedXY >= 0) && all(ownedXY < g_Size) && Owns(ringPoint, threadStep, ownedXY);
+    if (stores)
+        inParameters.OutputTexture[ownedXY] = result;
+#else
     inParameters.OutputTexture[(int2)write_xy] = result;
+#endif
 
 #if DIAG
+#if OWNED
+    const int2 xy = ownedXY;
+#else
     const int2 xy = (int2)write_xy;
+#endif
     const bool inside = all(xy >= 0) && all(xy < g_Size);
     const uint pixel = inside ? uint(xy.y) * uint(g_Size.x) + uint(xy.x) : 0;
     const uint slot = g_WriterBase
         + ((uint(inGroupID.z) * g_GroupsY + uint(inGroupID.y)) * g_GroupsX + uint(inGroupID.x)) * WAVE_SIZE
         + uint(inGroupThreadID);
-    g_Writers[slot] = uint2(inside ? pixel + 1 : 0, inside ? asuint(result) : 0);
+#if OWNED
+    const bool recorded = stores;
+#else
+    const bool recorded = inside;
+#endif
+    g_Writers[slot] = uint2(recorded ? pixel + 1 : 0, recorded ? asuint(result) : 0);
 #endif
 #if DIAG == 1
     if (inside)

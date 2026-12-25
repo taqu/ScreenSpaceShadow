@@ -1,24 +1,24 @@
-# Autonomous Research Project: HiZ-Accelerated Screen Space Shadows (Bend Studio Variant)
+# Autonomous Research Project: HiZ-Accelerated Bend Screen Space Shadows
 
-## Core Directives
-- **Language**: Conduct all internal reasoning, code comments, git commits, and Codex prompts strictly in **English** to maximize token efficiency and technical precision.
-- **Master Plan**: Follow the step-by-step instructions in `PLAN.md` sequentially. Mark each phase `[x]` upon completion and verification before advancing.
-
-## Build & Verification Rules
-- Before invoking any Codex command, verify that C++ and HLSL changes compile cleanly without warnings or errors (e.g., via your `dxc` / MSBuild / CMake command).
-- Never pass uncompiled or syntactically broken shader code to Codex.
+## Core Workflow & Language
+- **Language**: Conduct all internal reasoning, code comments, git commits, logs, and Codex prompts strictly in **English**. (Respond to the user in Japanese only when summarizing major milestones or asking for human intervention).
+- **Master Plan**: Follow `RESEARCH_PLAN4.md` sequentially from Phase 1 onward. Do not skip verification gates between phases.
+- **Experiment Tracking**: Record every prototype's hypothesis, shader parameter changes, GPU/compile metrics, and visual/numerical diff results in `docs/EXPERIMENT_LOG4.md`.
 
 ## Autonomous Codex Integration Rules
-You are authorized and expected to invoke Codex plugins autonomously at the following checkpoints:
+You are authorized and expected to invoke Codex commands autonomously without waiting for user confirmation at the following triggers:
 
-1. **Algorithmic & Shader Review (`/codex:adversarial-review`)**
-   - **When**: Immediately after implementing or modifying HLSL compute shaders (especially HiZ mip-level traversal, depth-buffer UV projection, thickness/bias handling, or wave-level optimizations) and confirming compilation.
-   - **Focus**: Instruct Codex to scrutinize floating-point precision issues, out-of-bounds UAV/SRV access, false self-shadowing, light leaking across depth discontinuities, and wave divergence.
+1. **Pre-Implementation Architecture Check (`--adversarial-review`)**:
+   - Before writing complex HiZ traversal or wavefront/LDS optimizations, run `/codex:adversarial-review` on your proposed algorithm design in `RESEARCH_PLAN3.md` to catch edge cases (e.g., behind-camera light projection, mip boundary leaks, depth bias).
+2. **Post-Phase Code & Shader Review (`--review`)**:
+   - After completing a phase and passing local C++/HLSL compilation, autonomously run `/codex:review --background` (wait for `/codex:result` before proceeding) focusing on:
+     - HLSL register pressure, wave occupancy, and LDS bank conflicts.
+     - HiZ mip-level selection math (`floor`/`ceil`, conservative min/max depth bounds) and screen-edge clamping.
+     - Synchronization barriers (`GroupMemoryBarrierWithGroupSync`) and UAV out-of-bounds safety.
+3. **Stuck / Bug Escalation (`/codex:rescue`)**:
+   - If a C++/HLSL build error, shader artifact (light leaking, shadow acne, banding), or performance regression persists after **2 failed fix attempts**, immediately delegate root-cause analysis to `/codex:rescue` with exact shader paths, relevant C++ dispatch code, and error logs.
 
-2. **Root-Cause Debugging (`/codex:rescue`)**
-   - **When**: If a shader compilation error, GPU hang/TDR, visual artifact (e.g., banding, missing shadows at screen edges), or regression persists after **2 local fix attempts**.
-   - **Format**: Provide exact file paths, relevant shader registers/constants, expected vs. actual behavior, and recent diff context.
-
-3. **Loop Safeguards (Token Efficiency)**
-   - Limit autonomous Codex invocations to a **maximum of 2 cycles per phase** in `PLAN.md`.
-   - If critical issues remain after 2 Codex review cycles, halt autonomous progression, summarize the blocker in English, and ask the user for intervention.
+## Execution Discipline
+- Keep each iteration small, compilable, and testable.
+- Never alter `RESEARCH_PLAN4.md` milestones without logging the technical justification in `docs/EXPERIMENT_LOG4.md`.
+.

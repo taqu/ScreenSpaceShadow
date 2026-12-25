@@ -1,0 +1,375 @@
+{
+ "version": "p6-v1",
+ "set": "tuning",
+ "frozen_date": "2026-12-25",
+ "cases": [
+  {
+   "id": "tuning-stairs-11",
+   "family": "stairs",
+   "scene": "stairs",
+   "seed": 11,
+   "cam": [
+    0,
+    3,
+    -5
+   ],
+   "target": [
+    0,
+    0.3,
+    2
+   ],
+   "light": [
+    0.6,
+    0.6,
+    0.5
+   ],
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "id": "tuning-stairs-12",
+   "family": "stairs",
+   "scene": "stairs",
+   "seed": 12,
+   "cam": [
+    0.6,
+    2.4,
+    -4.4
+   ],
+   "target": [
+    0,
+    0.4,
+    2.2
+   ],
+   "light": [
+    0.2,
+    0.7,
+    -0.6
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "tuning-fence-11",
+   "family": "fence",
+   "scene": "fence",
+   "seed": 11,
+   "cam": [
+    0.6,
+    2.4,
+    -4.4
+   ],
+   "target": [
+    0,
+    0.4,
+    2.2
+   ],
+   "light": [
+    1.0,
+    0.35,
+    0.02
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "tuning-fence-12",
+   "family": "fence",
+   "scene": "fence",
+   "seed": 12,
+   "cam": [
+    0,
+    3,
+    -5
+   ],
+   "target": [
+    0,
+    0.3,
+    2
+   ],
+   "light": [
+    0.1,
+    0.25,
+    1.0
+   ],
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "id": "tuning-pipes-11",
+   "family": "pipes",
+   "scene": "pipes",
+   "seed": 11,
+   "cam": [
+    0,
+    3,
+    -5
+   ],
+   "target": [
+    0,
+    0.3,
+    2
+   ],
+   "light": [
+    0.2,
+    0.7,
+    -0.6
+   ],
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "id": "tuning-pipes-12",
+   "family": "pipes",
+   "scene": "pipes",
+   "seed": 12,
+   "cam": [
+    0.6,
+    2.4,
+    -4.4
+   ],
+   "target": [
+    0,
+    0.4,
+    2.2
+   ],
+   "light": [
+    0.6,
+    0.6,
+    0.5
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "tuning-foliage-11",
+   "family": "foliage",
+   "scene": "foliage",
+   "seed": 11,
+   "cam": [
+    0.6,
+    2.4,
+    -4.4
+   ],
+   "target": [
+    0,
+    0.4,
+    2.2
+   ],
+   "light": [
+    0.1,
+    0.25,
+    1.0
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "tuning-foliage-12",
+   "family": "foliage",
+   "scene": "foliage",
+   "seed": 12,
+   "cam": [
+    0,
+    3,
+    -5
+   ],
+   "target": [
+    0,
+    0.3,
+    2
+   ],
+   "light": [
+    1.0,
+    0.35,
+    0.02
+   ],
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "id": "tuning-terrain-11",
+   "family": "terrain",
+   "scene": "terrain",
+   "seed": 11,
+   "cam": [
+    0,
+    3,
+    -5
+   ],
+   "target": [
+    0,
+    0.3,
+    2
+   ],
+   "light": [
+    0.6,
+    0.6,
+    0.5
+   ],
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "id": "tuning-terrain-12",
+   "family": "terrain",
+   "scene": "terrain",
+   "seed": 12,
+   "cam": [
+    0.6,
+    2.4,
+    -4.4
+   ],
+   "target": [
+    0,
+    0.4,
+    2.2
+   ],
+   "light": [
+    0.2,
+    0.7,
+    -0.6
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "tuning-interior-11",
+   "family": "interior",
+   "scene": "interior",
+   "seed": 11,
+   "cam": [
+    0.6,
+    2.4,
+    -4.4
+   ],
+   "target": [
+    0,
+    0.4,
+    2.2
+   ],
+   "light": [
+    1.0,
+    0.35,
+    0.02
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "tuning-interior-12",
+   "family": "interior",
+   "scene": "interior",
+   "seed": 12,
+   "cam": [
+    0,
+    3,
+    -5
+   ],
+   "target": [
+    0,
+    0.3,
+    2
+   ],
+   "light": [
+    0.1,
+    0.25,
+    1.0
+   ],
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "id": "tuning-contact-11",
+   "family": "contact",
+   "scene": "contact",
+   "seed": 11,
+   "cam": [
+    0,
+    3,
+    -5
+   ],
+   "target": [
+    0,
+    0.3,
+    2
+   ],
+   "light": [
+    0.2,
+    0.7,
+    -0.6
+   ],
+   "w": 1280,
+   "h": 720
+  },
+  {
+   "id": "tuning-contact-12",
+   "family": "contact",
+   "scene": "contact",
+   "seed": 12,
+   "cam": [
+    0.6,
+    2.4,
+    -4.4
+   ],
+   "target": [
+    0,
+    0.4,
+    2.2
+   ],
+   "light": [
+    0.6,
+    0.6,
+    0.5
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "tuning-stack-11",
+   "family": "stack",
+   "scene": "stack",
+   "seed": 11,
+   "cam": [
+    0.6,
+    2.4,
+    -4.4
+   ],
+   "target": [
+    0,
+    0.4,
+    2.2
+   ],
+   "light": [
+    0.1,
+    0.25,
+    1.0
+   ],
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "id": "tuning-stack-12",
+   "family": "stack",
+   "scene": "stack",
+   "seed": 12,
+   "cam": [
+    0,
+    3,
+    -5
+   ],
+   "target": [
+    0,
+    0.3,
+    2
+   ],
+   "light": [
+    1.0,
+    0.35,
+    0.02
+   ],
+   "w": 1280,
+   "h": 720
+  }
+ ]
+}

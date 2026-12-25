@@ -1,0 +1,33 @@
+{
+  "version": "p6-v1",
+  "frozen_date": "2026-12-25",
+  "note": "Frozen before any Phase 6 candidate was implemented or measured. Do not relax after seeing confirmation results.",
+  "sample_policy": { "quality_eligibility_min_samples": 64, "initial_block_threshold": 128, "threshold_candidates": [64, 128, 192, 256] },
+  "mask_convention": "visibility, 1 = unoccluded; binary classification: shadowed if value < 0.5",
+  "quality": {
+    "min_recall_gain_abs": 0.03,
+    "min_relative_artifact_reduction": 0.15,
+    "min_artifact_reduction_abs": 0.005,
+    "max_cross_axis_loss_abs": 0.01,
+    "max_protected_recall_loss_abs_per_family": 0.01,
+    "max_flat_false_shadow_increase_abs": 0.002
+  },
+  "regions": {
+    "representable": "reference occluder hit is visible in the depth input (reference value 0); hidden-only occluders (0.5) and back-facing receivers (0.25) are reported separately",
+    "contact": "reference occluder hit projects within 32 px (major axis) of the receiver",
+    "far": "reference occluder hit projects more than 32 px from the receiver",
+    "thin": "occluding primitive has a smallest extent <= 0.06 world units",
+    "depth_edge": "receiver within 2 px of a relative view-depth step > 5 percent",
+    "flat_unoccluded": "reference lit and not depth_edge"
+  },
+  "statistics": "macro average over cases with defined denominators plus micro counts; 95 percent bootstrap CI resampling cases clustered by scene family",
+  "budget": {
+    "default_max_geomean_ratio_vs_orig": 1.00,
+    "default_max_critical_case_ratio_vs_orig": 1.05,
+    "premium_max_geomean_ratio_vs_orig": 1.25,
+    "speed_mode_min_geomean_improvement": 0.05,
+    "speed_mode_max_case_regression": 0.05
+  },
+  "noise": { "max_relative_spread_between_run_medians": 0.05, "tiny_timing_floor_us": 20, "max_idle_gpu_utilization": 15, "max_repeats_for_noisy_run": 2 },
+  "screening_budget": { "packages_D_to_F_max_new_configs": 36, "D2_max": 8, "E_max": 16, "F_max": 8 }
+}

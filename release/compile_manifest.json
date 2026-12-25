@@ -1,0 +1,28 @@
+{
+  "source": "shaders/ScreenSpaceShadows.hlsl",
+  "entry": "main",
+  "flags": ["-WX", "-O3"],
+  "shaders": [
+    {"output": "sss_s16.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=16"]},
+    {"output": "sss_s32.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=32"]},
+    {"output": "sss_s60.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=60"]},
+    {"output": "sss_s128.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=128"]},
+    {"output": "sss_s256.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=256"]},
+    {"output": "sssmm16_s128.cso", "profile": "cs_6_6", "defines": ["SSS_SAMPLE_COUNT=128", "SSS_USE_MINMAX=1"]},
+    {"output": "sssmm16_s256.cso", "profile": "cs_6_6", "defines": ["SSS_SAMPLE_COUNT=256", "SSS_USE_MINMAX=1"]},
+    {"output": "sss_par_s16.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=16", "SSS_PARALLEL=1"]},
+    {"output": "sss_par_s32.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=32", "SSS_PARALLEL=1"]},
+    {"output": "sss_par_s60.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=60", "SSS_PARALLEL=1"]},
+    {"output": "sss_par_s128.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=128", "SSS_PARALLEL=1"]},
+    {"output": "sss_par_s256.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=256", "SSS_PARALLEL=1"]},
+    {"output": "sssmm16_par_s128.cso", "profile": "cs_6_6", "defines": ["SSS_SAMPLE_COUNT=128", "SSS_USE_MINMAX=1", "SSS_PARALLEL=1"]},
+    {"output": "sssmm16_par_s256.cso", "profile": "cs_6_6", "defines": ["SSS_SAMPLE_COUNT=256", "SSS_USE_MINMAX=1", "SSS_PARALLEL=1"]},
+    {"output": "sss_own_s16.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=16", "SSS_OWNED=1"]},
+    {"output": "sss_own_s32.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=32", "SSS_OWNED=1"]},
+    {"output": "sss_own_s60.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=60", "SSS_OWNED=1"]},
+    {"output": "sss_own_s128.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=128", "SSS_OWNED=1"]},
+    {"output": "sss_own_s256.cso", "profile": "cs_6_0", "defines": ["SSS_SAMPLE_COUNT=256", "SSS_OWNED=1"]},
+    {"output": "sssmm16_own_s128.cso", "profile": "cs_6_6", "defines": ["SSS_SAMPLE_COUNT=128", "SSS_USE_MINMAX=1", "SSS_OWNED=1"]},
+    {"output": "sssmm16_own_s256.cso", "profile": "cs_6_6", "defines": ["SSS_SAMPLE_COUNT=256", "SSS_USE_MINMAX=1", "SSS_OWNED=1"]}
+  ]
+}

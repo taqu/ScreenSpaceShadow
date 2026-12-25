@@ -15,6 +15,7 @@ cbuffer FarParams : register(b0)
     int2 g_Size;
     uint g_Level;        // level being built
     uint g_MaxLevel;     // coarsest level used by traversal
+    float g_Tau;         // half-resolution far: relative device-depth tolerance
 };
 
 Texture2D<float> g_Depth : register(t0);

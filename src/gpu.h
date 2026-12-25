@@ -36,7 +36,7 @@ struct AdapterInfo
     std::string name, driver;
     uint32_t vendorId = 0, deviceId = 0;
     uint32_t shaderModel = 0, waveMin = 0, waveMax = 0;
-    bool waveOps = false;
+    bool waveOps = false, int64Ops = false;
 };
 
 class Gpu
@@ -106,6 +106,7 @@ public:
         D3D12_FEATURE_DATA_D3D12_OPTIONS1 o1{};
         check(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS1, &o1, sizeof(o1)), "options1 query");
         adapterInfo.waveOps = o1.WaveOps;
+        adapterInfo.int64Ops = o1.Int64ShaderOps;
         adapterInfo.waveMin = o1.WaveLaneCountMin;
         adapterInfo.waveMax = o1.WaveLaneCountMax;
 

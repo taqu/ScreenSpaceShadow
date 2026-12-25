@@ -1,0 +1,28 @@
+{
+  "version": "p6_1-v1",
+  "frozen_date": "2026-12-25",
+  "note": "Frozen before any Phase 6.1 candidate was implemented or measured.",
+  "quality": {
+    "min_recall_gain_abs": 0.03,
+    "min_relative_artifact_reduction": 0.15,
+    "min_artifact_reduction_abs": 0.005,
+    "max_cross_axis_loss_abs": 0.01,
+    "max_protected_recall_loss_abs_per_family": 0.01,
+    "max_flat_false_shadow_increase_abs": 0.002,
+    "diagnostic_retained_fraction_of_phase6_recall_gain": 0.5
+  },
+  "split": {
+    "protected_near_interval": "[0, s): the upstream kernel with s = 32 samples; far interval [s, N]",
+    "composition": "min(near visibility, far hard visibility), far restricted to k >= s",
+    "near_only_max_error_lsb": 1,
+    "max_transition_jump_excess_lsb": 2,
+    "missed_far_blockers_vs_split_oracle": 0
+  },
+  "ownership": { "writers_zero_valid": 0, "writers_multiple": 0, "repeat_runs": 10, "repeat_changed": 0 },
+  "determinism_only": { "min_time_reduction_vs_det_4k": 0.20, "max_regression_vs_det_1080p": 0.05, "target_vs_nondeterministic": 1.05 },
+  "budget": { "default_max_geomean_ratio_vs_orig": 1.00, "default_max_critical_case_ratio_vs_orig": 1.05,
+              "premium_max_geomean_ratio_vs_orig": 1.25, "matched_time_tolerance": 0.05 },
+  "noise": { "max_relative_spread_between_run_medians": 0.05, "tiny_timing_floor_us": 20, "max_idle_gpu_utilization": 15 },
+  "screening_budget": { "counting": "one configuration = one method spec at one requested reach; controls and repeats excluded",
+                        "total": 24, "B": 6, "C": 4, "D": 4, "E": 8, "F": 2 }
+}

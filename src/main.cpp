@@ -15,6 +15,8 @@
 #include "../third_party/bend_sss/bend_sss_cpu.h"
 #pragma warning(pop)
 
+void harnessParallelDispatch(const float lightProjection[4], unsigned width, unsigned height, float lightCoordinate[4], unsigned groups[3]);
+
 using namespace sss;
 
 namespace
@@ -74,6 +76,7 @@ struct FarConstants // must match shaders/pyramid.hlsli
     uint32_t firstStep, lastStep;
     int size[2];
     uint32_t level, maxLevel;
+    float tau;
 };
 
 struct TemporalConstants // must match shaders/temporal.hlsl
@@ -91,6 +94,7 @@ struct Frame // all resources for one resolution
     ComPtr<ID3D12Resource> depth, mask, upload, readback, diag, diagReadback, diagZero;
     ComPtr<ID3D12DescriptorHeap> heap, clearHeap;
     ComPtr<ID3D12Resource> pyramid, history[2], bufferReadback;
+    ComPtr<ID3D12Resource> owner; // deterministic near results + half-resolution far results
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{}, maskFootprint{};
     bool depthUploaded = false;
 };
@@ -202,10 +206,31 @@ Setup makeSetup(const Job& job)
     const View v = makeView(s.cam, s.w, s.h);
     float* lp = s.clipLight;
     projectDirection(v, s.light, lp);
+    if (job.kv.count("clip_w")) // explicit clip-space light for the finite dispatch: (clip.xyz, clip_w)
+    {
+        const Vec3 clip = job.vec("clip", {});
+        lp[0] = clip.x;
+        lp[1] = clip.y;
+        lp[2] = clip.z;
+        lp[3] = job.real("clip_w", 0);
+    }
     int viewport[2] = {int(s.w), int(s.h)}, mn[2] = {0, 0}, mx[2] = {int(s.w), int(s.h)};
+    // Owned modes pad the render bounds by one pixel: upstream rounds the light position
+    // when bounding quadrants but floors it in the shader, leaving edge columns undispatched.
+    // Only the near kernel name decides dispatch and constants, not "#tag" aliases or passes.
+    const std::string requested = job.str("variant", "orig");
+    const std::string variant = requested.substr(0, requested.find_first_of("/+#"));
+    if (variant.find("own") != std::string::npos)
+    {
+        mn[0] = mn[1] = -1;
+        mx[0] += 1;
+        mx[1] += 1;
+    }
     s.dispatches = Bend::BuildDispatchList(lp, viewport, mn, mx, false, kGroupWidth);
     Constants& c = s.constants;
     std::memcpy(c.light, s.dispatches.LightCoordinate_Shader, sizeof(c.light));
+    if (lp[3] == 0 && job.num("light_side", 0)) // the host library's w == 0 correction
+        c.light[3] = 1;
     c.farDepth = 0;
     c.nearDepth = 1;
     c.invSize[0] = 1.0f / s.w;
@@ -219,6 +244,34 @@ Setup makeSetup(const Job& job)
     c.biasConstant = job.real("bias_const", 0);
     c.biasSlope = job.real("bias_slope", 0);
     c.biasMax = job.real("bias_max", 0.01f);
+    // "par" kernels: one sheared-grid dispatch built by the host (clip w must be 0).
+    if (variant.find("par") != std::string::npos)
+    {
+        if (job.kv.count("clip"))
+        {
+            const Vec3 clip = job.vec("clip", {});
+            lp[0] = clip.x;
+            lp[1] = clip.y;
+            lp[2] = clip.z;
+            lp[3] = 0;
+        }
+        unsigned groups[3];
+        s.dispatches = {};
+        harnessParallelDispatch(lp, s.w, s.h, c.light, groups);
+        s.dispatches.DispatchCount = 1;
+        Bend::DispatchData& d = s.dispatches.Dispatch[0];
+        for (int i = 0; i < 3; i++)
+            d.WaveCount[i] = int(groups[i]);
+        d.WaveOffset_Shader[0] = int(s.w);
+        d.WaveOffset_Shader[1] = int(s.h);
+    }
+    // "jit" kernels read strength and frame index where the research kernels read the size.
+    if (variant.find("jit") != std::string::npos)
+    {
+        const float strength = job.real("jitter", 0.5f);
+        std::memcpy(&c.size[0], &strength, 4);
+        c.size[1] = job.num("frame", 0);
+    }
     return s;
 }
 
@@ -256,6 +309,23 @@ void clearMask(Gpu& g, Frame& f, float value)
     gpu.ptr += 8 * g.device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     g.list->ClearUnorderedAccessViewFloat(gpu, f.clearHeap->GetCPUDescriptorHandleForHeapStart(), f.mask.Get(), c, 0, nullptr);
     g.uavBarrier(f.mask.Get());
+}
+
+// Initialises the deterministic-mode owner buffer (not part of timed work: the
+// composite pass keeps it reset afterwards).
+void clearOwner(Gpu& g, Frame& f)
+{
+    if (!f.owner) // allocated on first use: other variants carry no extra memory
+        f.owner = g.buffer((uint64_t(f.w) * f.h + uint64_t((f.w + 1) / 2) * ((f.h + 1) / 2)) * 4, D3D12_HEAP_TYPE_DEFAULT,
+                           D3D12_RESOURCE_STATE_COMMON, true);
+    FarConstants c{};
+    c.size[0] = f.w;
+    c.size[1] = f.h;
+    g.list->SetPipelineState(g.pso("owner_clear"));
+    g.list->SetComputeRootUnorderedAccessView(3, f.owner->GetGPUVirtualAddress());
+    g.list->SetComputeRoot32BitConstants(0, sizeof(c) / 4, &c, 0);
+    g.list->Dispatch((f.w + 7) / 8, (f.h + 7) / 8, 1);
+    g.uavBarrier(f.owner.Get());
 }
 
 // Number of threads in dispatches [0, count).
@@ -297,6 +367,11 @@ struct Spec
 {
     std::string near, far, temporal;
     bool ignoreEdges = false;
+    // Deterministic near ("det", "detmm16", "auto" resolved to them) only:
+    bool skip0 = false; // no far march where the near result is exactly 0
+    int farFirst = 0;   // "fromK": first far step; 0 selects n - 8
+    int half = 0;       // 0 full resolution, 1 half with depth fallback, 2 without
+    float tau = 0;      // "tauK": half-resolution depth fallback threshold K/1000 (0: job default)
     int sc = 60, reach = 0;
 };
 
@@ -317,6 +392,14 @@ Spec parseSpec(const std::string& text, int defaultSamples)
         }
         else if (p[0] == "edges")
             s.ignoreEdges = true;
+        else if (p[0] == "skip0")
+            s.skip0 = true;
+        else if (p[0].rfind("from", 0) == 0)
+            s.farFirst = std::stoi(p[0].substr(4));
+        else if (p[0] == "half" || p[0] == "halfnf")
+            s.half = p[0] == "half" ? 1 : 2;
+        else if (p[0].rfind("tau", 0) == 0)
+            s.tau = std::stoi(p[0].substr(3)) / 1000.0f;
         else if (p[0] == "reproj" || p[0] == "clamp")
             s.temporal = p[0];
         else
@@ -332,8 +415,32 @@ bool isDiagnostic(const std::string& kernel) { return kernel.rfind("diag", 0) ==
 
 // Near and far diagnostics use the same UAV slots with different layouts, and a
 // reused pyramid (hizr) is only valid where the benchmark builds it first.
+bool isDeterministic(const Spec& s) { return s.near.rfind("det", 0) == 0; }
+
+// The owned modes' float32 ownership is only declared valid for projected lights within
+// 2^20 pixels; beyond that the atomic deterministic path is selected.
+void applyOwnedRange(Spec& spec, const Setup& s)
+{
+    constexpr float kLimit = float(1 << 20);
+    if (spec.near.find("sown") != std::string::npos &&
+        (std::fabs(s.constants.light[0]) > kLimit || std::fabs(s.constants.light[1]) > kLimit))
+        throw std::runtime_error("projected light outside the owned range");
+    if (spec.near.rfind("owned", 0) != 0 || (std::fabs(s.constants.light[0]) <= kLimit && std::fabs(s.constants.light[1]) <= kLimit))
+        return;
+    const std::string replacement = "det" + spec.near.substr(5);
+    std::fprintf(stderr, "note: projected light (%g, %g) outside the owned range; using %s\n", s.constants.light[0], s.constants.light[1],
+                 replacement.c_str());
+    spec.near = replacement;
+}
+
 void requireSpec(const Spec& s, bool diagnosticJob, bool benchmark = false)
 {
+    if ((s.skip0 || s.half) && (!isDeterministic(s) || s.far.empty()))
+        throw std::runtime_error("skip0 and half need a deterministic near pass and a far pass");
+    if (s.half && s.skip0)
+        throw std::runtime_error("half already applies skip0; do not combine them");
+    if (isDeterministic(s) && (diagnosticJob || !s.temporal.empty() || (!s.far.empty() && s.far != "lin" && s.far != "hiz")))
+        throw std::runtime_error("unsupported deterministic pipeline");
     if (diagnosticJob && s.near != "none" && !s.far.empty())
         throw std::runtime_error("combined near/far diagnostics are not supported");
     if (s.far == "hizr" && !benchmark)
@@ -360,7 +467,7 @@ FarConstants farConstants(const Job& job, const Setup& s, const Spec& spec)
     c.thickness = job.real("far_thickness", 0.01f);
     c.bias = job.real("far_bias", 0.002f);
     // Overlap the near kernel's fade-out samples so no gap opens at the split.
-    c.firstStep = job.num("far_first", spec.near == "none" ? 1 : std::max(1, spec.sc - 8));
+    c.firstStep = job.num("far_first", spec.farFirst ? spec.farFirst : spec.near == "none" ? 1 : std::max(1, spec.sc - 8));
     c.lastStep = spec.reach;
     c.size[0] = s.w;
     c.size[1] = s.h;
@@ -368,6 +475,7 @@ FarConstants farConstants(const Job& job, const Setup& s, const Spec& spec)
     while (((s.w - 1) >> levels) || ((s.h - 1) >> levels))
         levels++;
     c.maxLevel = std::min<uint32_t>(job.num("maxlevel", 6), levels);
+    c.tau = spec.tau > 0 ? spec.tau : job.real("far_tau", 0.005f);
     return c;
 }
 
@@ -401,19 +509,48 @@ void recordSpatial(Gpu& g, const Job& job, const Setup& s, Frame& f, const Spec&
 {
     const bool wave32 = g.adapterInfo.waveMin == 32 && g.adapterInfo.waveMax == 32;
     const std::string nearKernel = resolveKernel(g, spec.near, spec.sc);
-    if (!wave32 && (!spec.far.empty() || (nearKernel != "orig" && nearKernel != "none")))
+    const bool det = isDeterministic(spec);
+    if (!wave32 && (!spec.far.empty() || (nearKernel != "orig" && nearKernel != "sss" && nearKernel != "par" && nearKernel != "jit" && nearKernel != "parjit" && nearKernel != "none")))
         throw std::runtime_error("this mode requires a fixed 32-lane device (found " + std::to_string(g.adapterInfo.waveMin) + "-" +
                                  std::to_string(g.adapterInfo.waveMax) + " lanes); use 'auto' or 'orig'");
-    const FarConstants far = spec.far.empty() ? FarConstants{} : farConstants(job, s, spec);
+    if (nearKernel.find("own") != std::string::npos && !g.adapterInfo.int64Ops)
+        throw std::runtime_error("the owned modes need Int64ShaderOps; use 'det', 'auto' or 'orig'");
+    const FarConstants far = spec.far.empty() && !det ? FarConstants{} : farConstants(job, s, spec);
+    if (det && writerBase(s, s.dispatches.DispatchCount) >= (1u << 24))
+        throw std::runtime_error("too many writer threads for the deterministic mode");
     if (spec.far == "hiz" || spec.far == "hizd")
         buildPyramid(g, f, far);
+    if (det)
+        g.list->SetComputeRootUnorderedAccessView(3, f.owner->GetGPUVirtualAddress());
     if (spec.near != "none")
     {
         Setup configured = s;
         configured.constants.flags |= spec.ignoreEdges ? 2u : 0u;
         dispatchShadow(g, configured, g.pso(shaderName(resolveKernel(g, spec.near, spec.sc), spec.sc)), only, serialize);
     }
-    if (!spec.far.empty())
+    if (det)
+    {
+        g.uavBarrier(); // near owner entries before they are consumed
+        const std::string farName = spec.far == "hizr" ? "hiz" : spec.far; // hizr only reuses the pyramid
+        auto pass = [&](const std::string& kernel, uint32_t w, uint32_t h) {
+            g.list->SetPipelineState(g.pso(kernel));
+            g.list->SetComputeRootUnorderedAccessView(4, f.pyramid->GetGPUVirtualAddress());
+            g.list->SetComputeRoot32BitConstants(0, sizeof(far) / 4, &far, 0);
+            g.list->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
+        };
+        if (spec.far.empty())
+            pass("resolve", s.w, s.h);
+        else if (!spec.half)
+            pass("far_" + farName + (spec.skip0 ? "_skip" : "_det"), s.w, s.h);
+        else
+        {
+            pass("far_" + farName + "_half", (s.w + 1) / 2, (s.h + 1) / 2);
+            g.uavBarrier(f.owner.Get());
+            pass("far_" + farName + (spec.half == 1 ? "_comp" : "_compn"), s.w, s.h);
+        }
+        g.uavBarrier(f.owner.Get()); // entries are reset for the next frame
+    }
+    else if (!spec.far.empty())
     {
         g.uavBarrier(); // near writes before far overwrites
         g.list->SetPipelineState(g.pso("far_" + std::string(spec.far == "hizr" ? "hiz" : spec.far)));
@@ -539,6 +676,26 @@ std::string maskStats(const std::vector<float>& m)
 // Geometric normal of the analytic surface containing p.
 Vec3 surfaceNormal(const Scene& scene, Vec3 p, float eps)
 {
+    for (const Cylinder& c : scene.cylinders)
+    {
+        const Vec3 r = p - c.centre;
+        const int k = c.axis, i = (k + 1) % 3, j = (k + 2) % 3;
+        const float ri = component(r, i), rj = component(r, j), rk = component(r, k);
+        const float radial = std::sqrt(ri * ri + rj * rj);
+        if (radial > c.radius + eps || std::fabs(rk) > c.halfLength + eps)
+            continue;
+        float n[3] = {0, 0, 0};
+        if (std::fabs(std::fabs(rk) - c.halfLength) <= eps)
+            n[k] = rk > 0 ? 1.0f : -1.0f;
+        else if (std::fabs(radial - c.radius) <= eps && radial > 0)
+        {
+            n[i] = ri / radial;
+            n[j] = rj / radial;
+        }
+        else
+            continue;
+        return {n[0], n[1], n[2]};
+    }
     for (const Box& b : scene.boxes)
     {
         if (p.x < b.lo.x - eps || p.x > b.hi.x + eps || p.y < b.lo.y - eps || p.y > b.hi.y + eps || p.z < b.lo.z - eps || p.z > b.hi.z + eps)
@@ -559,8 +716,19 @@ Vec3 surfaceNormal(const Scene& scene, Vec3 p, float eps)
 // 1 = lit or background, 0 = shadowed by an occluder visible in the depth input,
 // 0.5 = shadowed only by geometry the depth input cannot represent,
 // 0.25 = receiver faces away from the light (left to N.L; excluded from metrics).
-std::vector<float> traceReference(const Scene& scene, const Setup& s, const std::vector<float>& depth, float maxLength)
+// Per-pixel description of the nearest reference occluder, for region metrics.
+struct Occluder
 {
+    float pixels = 0; // projected major-axis distance from the receiver to the hit
+    bool thin = false;
+};
+constexpr float kThinExtent = 0.06f, kContactPixels = 32.0f; // configs/phase6/policy.json
+
+std::vector<float> traceReference(const Scene& scene, const Setup& s, const std::vector<float>& depth, float maxLength,
+                                  std::vector<Occluder>* occluders = nullptr)
+{
+    if (occluders)
+        occluders->assign(depth.size(), {});
     const View v = makeView(s.cam, s.w, s.h);
     std::vector<float> out(depth.size(), 1.0f);
     const Vec3 L = s.light;
@@ -586,18 +754,34 @@ std::vector<float> traceReference(const Scene& scene, const Setup& s, const std:
                     }
                     const Vec3 o = p + L * (z * 1e-4f);
                     float best = maxLength;
+                    bool thin = false;
                     for (const Box& b : scene.boxes)
                     {
                         const float hit = intersectBox(b, o, inv);
-                        if (hit >= 0)
-                            best = std::min(best, hit);
+                        if (hit >= 0 && hit < best)
+                        {
+                            best = hit;
+                            thin = std::min({b.hi.x - b.lo.x, b.hi.y - b.lo.y, b.hi.z - b.lo.z}) <= kThinExtent;
+                        }
+                    }
+                    for (const Cylinder& c : scene.cylinders)
+                    {
+                        const float hit = intersectCylinder(c, o, L);
+                        if (hit >= 0 && hit < best)
+                        {
+                            best = hit;
+                            thin = 2.0f * std::min(c.radius, c.halfLength) <= kThinExtent;
+                        }
                     }
                     if (scene.ground && scene.slopeZ != 0)
                     {
                         const float denom = L.y - scene.slopeZ * L.z;
                         const float hit = (scene.slopeZ * (o.z - 2.0f) - o.y) / denom;
-                        if (hit > 1e-3f && o.z + L.z * hit > 2.0f)
-                            best = std::min(best, hit);
+                        if (hit > 1e-3f && o.z + L.z * hit > 2.0f && hit < best)
+                        {
+                            best = hit;
+                            thin = false;
+                        }
                     }
                     if (best >= maxLength)
                         continue;
@@ -608,6 +792,12 @@ std::vector<float> traceReference(const Scene& scene, const Setup& s, const std:
                     {
                         const int px = int((dot(h, v.right) * v.sx / hz * 0.5f + 0.5f) * s.w);
                         const int py = int((0.5f - dot(h, v.up) * v.sy / hz * 0.5f) * s.h);
+                        if (occluders)
+                        {
+                            const float fx = (dot(h, v.right) * v.sx / hz * 0.5f + 0.5f) * s.w;
+                            const float fy = (0.5f - dot(h, v.up) * v.sy / hz * 0.5f) * s.h;
+                            (*occluders)[i] = {std::max(std::fabs(fx - (x + 0.5f)), std::fabs(fy - (y + 0.5f))), thin};
+                        }
                         if (px >= 0 && py >= 0 && px < int(s.w) && py < int(s.h))
                         {
                             const float sz = v.a / (depth[size_t(py) * s.w + px] + v.b);
@@ -623,10 +813,84 @@ std::vector<float> traceReference(const Scene& scene, const Setup& s, const std:
     return out;
 }
 
-// Binary classification of a soft mask (shadowed if < 0.5) against the reference.
-std::string referenceMetrics(const std::vector<float>& mask, const std::vector<float>& ref, const std::vector<float>& depth)
+// Independent double-precision evaluation of the far-pass contract (ray setup,
+// termination and leaf predicate), written from docs/phase6_design.md, not shared
+// with the shader. Returns the number of pixels whose far-only result differs.
+template <class real> size_t marchOracle(const std::vector<float>& mask, const std::vector<float>& depth, const FarConstants& c)
 {
-    size_t valid = 0, tp = 0, fp = 0, fn = 0, hidden = 0;
+    const int w = c.size[0], h = c.size[1];
+    size_t differ = 0;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            const real receiver = depth[size_t(y) * w + x];
+            bool shadowed = false;
+            const real ox = x + real(0.5), oy = y + real(0.5);
+            const real tx = c.light[0] - ox * c.light[3], ty = c.light[1] - oy * c.light[3];
+            const real major = std::max(std::fabs(tx), std::fabs(ty));
+            if (receiver > 0 && major >= real(1e-6))
+            {
+                const real dz = (c.light[2] - receiver * c.light[3]) / major;
+                real last = real(c.lastStep);
+                if (c.light[3] > 0)
+                    last = std::min(last, std::floor(major / c.light[3]));
+                for (int k = int(c.firstStep); real(k) <= last && !shadowed; k++)
+                {
+                    const int px = int(std::floor(ox + tx / major * real(k))), py = int(std::floor(oy + ty / major * real(k)));
+                    const real ray = receiver + dz * real(k);
+                    if (px < 0 || py < 0 || px >= w || py >= h || ray > real(1) || ray < real(0))
+                        break;
+                    const real s = depth[size_t(py) * w + px];
+                    shadowed = ray < s * (real(1) - c.bias) && ray > s * (real(1) - c.thickness);
+                }
+            }
+            differ += (mask[size_t(y) * w + x] < 0.5f) != shadowed;
+        }
+    return differ;
+}
+
+// Binary classification of a soft mask (shadowed if < 0.5) against the reference.
+// Regions are defined from geometry and depth only, never from the candidate output.
+std::string referenceMetrics(const std::vector<float>& mask, const std::vector<float>& ref, const std::vector<float>& depth,
+                             const std::vector<Occluder>& occluders, const Setup& s, float reach)
+{
+    struct Counts
+    {
+        size_t tp = 0, fp = 0, fn = 0, tn = 0;
+        void add(bool m, bool r) { (r ? (m ? tp : fn) : (m ? fp : tn))++; }
+        std::string json() const
+        {
+            std::ostringstream o;
+            o << "{\"tp\":" << tp << ",\"fp\":" << fp << ",\"fn\":" << fn << ",\"tn\":" << tn << '}';
+            return o.str();
+        }
+    };
+    const View v = makeView(s.cam, s.w, s.h);
+    const int w = int(s.w), h = int(s.h);
+    std::vector<uint8_t> edge(depth.size(), 0); // within 2 px of a > 5 % view-depth step
+    auto viewZ = [&](size_t i) { return depth[i] > 0 ? v.a / (depth[i] + v.b) : 1e30f; };
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            const size_t i = size_t(y) * w + x;
+            for (const size_t j : {x + 1 < w ? i + 1 : i, y + 1 < h ? i + w : i})
+            {
+                const float a = viewZ(i), b = viewZ(j);
+                if (std::fabs(a - b) <= 0.05f * std::min(a, b))
+                    continue;
+                for (const size_t side : {i, j}) // both sides of the step
+                {
+                    const int sx = int(side % w), sy = int(side / w);
+                    for (int dy = -2; dy <= 2; dy++)
+                        for (int dx = -2; dx <= 2; dx++)
+                            if (sx + dx >= 0 && sx + dx < w && sy + dy >= 0 && sy + dy < h)
+                                edge[size_t(sy + dy) * w + sx + dx] = 1;
+                }
+            }
+        }
+    Counts all, contact, farField, thin, withinReach, edges, flat;
+    size_t hidden = 0;
+    double absSum = 0, sqSum = 0;
     for (size_t i = 0; i < mask.size(); i++)
     {
         if (depth[i] <= 0 || ref[i] == 0.25f)
@@ -636,14 +900,29 @@ std::string referenceMetrics(const std::vector<float>& mask, const std::vector<f
             hidden++;
             continue;
         }
-        valid++;
         const bool m = mask[i] < 0.5f, r = ref[i] < 0.5f;
-        tp += m && r;
-        fp += m && !r;
-        fn += !m && r;
+        all.add(m, r);
+        absSum += std::fabs(mask[i] - ref[i]);
+        sqSum += double(mask[i] - ref[i]) * (mask[i] - ref[i]);
+        if (edge[i])
+            edges.add(m, r);
+        else if (!r)
+            flat.add(m, r);
+        if (r)
+        {
+            (occluders[i].pixels <= kContactPixels ? contact : farField).add(m, r);
+            if (occluders[i].thin)
+                thin.add(m, r);
+            if (occluders[i].pixels <= reach)
+                withinReach.add(m, r);
+        }
     }
+    const size_t valid = all.tp + all.fp + all.fn + all.tn;
     std::ostringstream o;
-    o << "{\"valid\":" << valid << ",\"tp\":" << tp << ",\"fp\":" << fp << ",\"fn\":" << fn << ",\"hidden_occluder\":" << hidden << "}";
+    o << "{\"valid\":" << valid << ",\"tp\":" << all.tp << ",\"fp\":" << all.fp << ",\"fn\":" << all.fn << ",\"hidden_occluder\":" << hidden
+      << ",\"mae\":" << absSum / std::max<size_t>(1, valid) << ",\"rmse\":" << std::sqrt(sqSum / std::max<size_t>(1, valid))
+      << ",\"contact\":" << contact.json() << ",\"far\":" << farField.json() << ",\"thin\":" << thin.json()
+      << ",\"within_reach\":" << withinReach.json() << ",\"depth_edge\":" << edges.json() << ",\"flat\":" << flat.json() << '}';
     return o.str();
 }
 
@@ -655,6 +934,9 @@ public:
     std::map<std::string, std::vector<float>> depthCache;
     std::string uploaded;
     bool gpuReady = false;
+    std::string referenceKey;
+    std::vector<float> referenceValues;
+    std::vector<Occluder> referenceOccluders;
 
     Frame& frame(uint32_t w, uint32_t h, DXGI_FORMAT fmt, bool diag)
     {
@@ -699,9 +981,10 @@ public:
 
     std::string mask(const Job& job, bool diagnostic)
     {
-        const Spec spec = parseSpec(job.str("variant", "orig"), job.num("sc", 60));
+        Spec spec = parseSpec(job.str("variant", "orig"), job.num("sc", 60));
         requireSpec(spec, diagnostic);
         const Setup s = makeSetup(job);
+        applyOwnedRange(spec, s);
         const std::vector<float>& depth = depthFor(job, s);
         Frame& f = frame(s.w, s.h, DXGI_FORMAT_R32_FLOAT, diagnostic);
         bindDepth(f, depth);
@@ -720,7 +1003,13 @@ public:
             g.barrier(f.diag.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         }
         bindCommon(g, f, writers.Get());
-        clearMask(g, f, spec.near == "none" ? 1.0f : -1.0f);
+        // -1 marks pixels the near pass never wrote. The owned modes leave exactly the
+        // projected-light pixel unwritten and define it as lit, so their normal output
+        // clears to 1; coverage tests ask for the sentinel with sentinel=1.
+        const bool neutralClear = spec.near == "none" || (spec.near.rfind("owned", 0) == 0 && !job.num("sentinel", 0));
+        clearMask(g, f, neutralClear ? 1.0f : -1.0f);
+        if (isDeterministic(spec))
+            clearOwner(g, f);
         recordSpatial(g, job, s, f, spec, job.num("dispatch", -1), job.num("serialize", 0) != 0);
         g.uavBarrier();
         if (diagnostic)
@@ -734,10 +1023,21 @@ public:
         const std::vector<float> result = readMask(g, f);
 
         std::ostringstream o;
-        o << maskStats(result) << ",\"dispatches\":" << s.dispatches.DispatchCount << ",\"light_coordinate\":[" << s.constants.light[0] << ','
-          << s.constants.light[1] << ',' << s.constants.light[2] << ',' << s.constants.light[3] << ']';
+        o << maskStats(result);
+        o.precision(9); // the light coordinate is an input of the CPU scalar reference
+        o << ",\"dispatches\":" << s.dispatches.DispatchCount << ",\"light_coordinate\":[";
+        for (int i = 0; i < 4; i++) // the parallel kernels carry integer bits here
+            o << (i ? "," : "") << (std::isfinite(s.constants.light[i]) ? s.constants.light[i] : 0.0f);
+        o << ']';
         if (job.kv.count("out"))
             writeRaw(job.str("out"), s.w, s.h, result);
+        if (job.num("march_oracle", 0))
+        {
+            if (spec.near != "none" || spec.far.empty())
+                throw std::runtime_error("march_oracle needs a far-only variant");
+            o << ",\"march_oracle_differ\":" << marchOracle<double>(result, depth, farConstants(job, s, spec))
+              << ",\"march_oracle32_differ\":" << marchOracle<float>(result, depth, farConstants(job, s, spec));
+        }
         if (job.kv.count("depth_out"))
             writeRaw(job.str("depth_out"), s.w, s.h, depth);
         if (job.kv.count("compare"))
@@ -746,9 +1046,28 @@ public:
         {
             Scene scene;
             makeScene(job.str("scene", "box"), job.num("seed", 1), scene);
-            const std::vector<float> ref = traceReference(scene, s, depth, job.real("ray_length", 100.0f));
-            o << ",\"reference\":" << referenceMetrics(result, ref, depth);
-            writeRaw(job.str("reference"), s.w, s.h, ref);
+            std::ostringstream lightKey; // exact: 9 digits round-trip a float
+            lightKey.precision(9);
+            lightKey << s.light.x << ',' << s.light.y << ',' << s.light.z;
+            const std::string key = lastDepthKey + ':' + lightKey.str() + ':' + job.str("ray_length", "100");
+            if (key != referenceKey) // jobs of one case are submitted consecutively
+            {
+                referenceValues = traceReference(scene, s, depth, job.real("ray_length", 100.0f), &referenceOccluders);
+                referenceKey = key;
+            }
+            const std::vector<float>& ref = referenceValues;
+            const std::vector<Occluder>& occluders = referenceOccluders;
+            const float reach = float(job.num("reach", spec.reach ? spec.reach : samples));
+            o << ",\"reference\":" << referenceMetrics(result, ref, depth, occluders, s, reach);
+            if (job.str("reference") != "-")
+                writeRaw(job.str("reference"), s.w, s.h, ref);
+            if (job.kv.count("distance_out")) // projected pixels to the reference occluder
+            {
+                std::vector<float> distance(occluders.size());
+                for (size_t i = 0; i < occluders.size(); i++)
+                    distance[i] = occluders[i].pixels;
+                writeRaw(job.str("distance_out"), s.w, s.h, distance);
+            }
         }
         if (diagnostic)
             if (diagnostic && spec.near != "none")
@@ -801,21 +1120,29 @@ public:
                     values.push_back(uint64_t(rec[i * 2] - 1) << 32 | rec[i * 2 + 1]);
             std::sort(values.begin(), values.end());
             size_t outside = 0, ambiguous = 0, next = 0;
+            size_t zeroWriters = 0, oneWriter = 0, manyWriters = 0, ambiguousBinary = 0;
             for (size_t i = 0; i < mask.size(); i++)
             {
                 uint32_t bits;
                 std::memcpy(&bits, &mask[i], 4);
                 const size_t begin = next;
-                bool found = false, mixed = false;
+                bool found = false, mixed = false, lit = false, dark = false;
                 for (; next < values.size() && (values[next] >> 32) == i; next++)
                 {
                     found |= uint32_t(values[next]) == bits;
                     mixed |= values[next] != values[begin];
+                    float value;
+                    const uint32_t raw = uint32_t(values[next]);
+                    std::memcpy(&value, &raw, 4);
+                    (value < 0.5f ? dark : lit) = true;
                 }
                 ambiguous += mixed;
+                ambiguousBinary += lit && dark;
+                (next - begin == 0 ? zeroWriters : next - begin == 1 ? oneWriter : manyWriters)++;
                 outside += begin == next ? mask[i] != -1.0f : !found;
             }
-            o << ",\"mask_outside\":" << outside << ",\"ambiguous_pixels\":" << ambiguous;
+            o << ",\"mask_outside\":" << outside << ",\"ambiguous_pixels\":" << ambiguous << ",\"ambiguous_binary\":" << ambiguousBinary
+              << ",\"writers_zero\":" << zeroWriters << ",\"writers_one\":" << oneWriter << ",\"writers_many\":" << manyWriters;
         }
         return o.str();
     }
@@ -936,6 +1263,8 @@ public:
             fj.kv["light"] = text(light);
 
             const Setup s = makeSetup(fj);
+            Spec frameSpec = spec;
+            applyOwnedRange(frameSpec, s);
             Scene scene;
             if (!makeScene(job.str("scene", "box"), job.num("seed", 1), scene))
                 throw std::runtime_error("unknown scene");
@@ -955,7 +1284,9 @@ public:
             resets += reset;
             bindCommon(g, f);
             clearMask(g, f, 1.0f);
-            recordSpatial(g, fj, s, f, spec);
+            if (isDeterministic(frameSpec))
+                clearOwner(g, f);
+            recordSpatial(g, fj, s, f, frameSpec);
             std::vector<float> spatial, out;
             if (spec.temporal.empty())
                 out = spatial = readMask(g, f);
@@ -1104,6 +1435,14 @@ public:
             specs[v] = parseSpec(v, samples);
             requireSpec(specs[v], false, true);
         }
+        std::map<std::string, Setup> setups; // ownership and parallel kernels dispatch differently
+        for (auto& [name, spec] : specs)
+        {
+            Job variantJob = job;
+            variantJob.kv["variant"] = name;
+            setups[name] = makeSetup(variantJob);
+            applyOwnedRange(spec, setups[name]);
+        }
 
         ComPtr<ID3D12QueryHeap> queries;
         D3D12_QUERY_HEAP_DESC qd{D3D12_QUERY_HEAP_TYPE_TIMESTAMP, kBatch * 4, 0};
@@ -1111,7 +1450,7 @@ public:
         ComPtr<ID3D12Resource> results = g.buffer(kBatch * 4 * 8, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST);
 
         int frameIndex = 0;
-        auto record = [&](const Spec& spec, int count, bool timed) {
+        auto record = [&](const Spec& spec, const Setup& dispatchSetup, int count, bool timed) {
             bindCommon(g, f);
             TemporalConstants temporal{};
             reprojectionMatrix(s.cam, s.cam, s.w, s.h, temporal.reproject);
@@ -1121,6 +1460,8 @@ public:
             temporal.depthTolerance = 0.02f;
             if (spec.far == "hizr") // a renderer-provided pyramid: built outside the timed region
                 buildPyramid(g, f, farConstants(job, s, spec));
+            if (isDeterministic(spec))
+                clearOwner(g, f);
             for (int i = 0; i < count; i++)
             {
                 if (timed)
@@ -1128,7 +1469,7 @@ public:
                 clearMask(g, f, 1.0f);
                 if (timed)
                     g.list->EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, i * 4 + 1);
-                recordSpatial(g, job, s, f, spec);
+                recordSpatial(g, job, dispatchSetup, f, spec);
                 if (!spec.temporal.empty())
                     recordTemporal(g, f, spec, temporal, frameIndex++ & 1);
                 if (timed)
@@ -1149,7 +1490,7 @@ public:
         for (const auto& v : variants)
             for (int done = 0; done < warmup; done += kBatch)
             {
-                record(specs[v], std::min(kBatch, warmup - done), false);
+                record(specs[v], setups[v], std::min(kBatch, warmup - done), false);
                 g.execute();
             }
         for (int run = 0; run < runs; run++)
@@ -1167,8 +1508,8 @@ public:
                 for (const auto& v : order)
                 {
                     const int n = std::min(batch, iters - done);
-                    record(specs[v], 2, false); // re-warm after the kernel switch
-                    record(specs[v], n, true);
+                    record(specs[v], setups[v], 2, false); // re-warm after the kernel switch
+                    record(specs[v], setups[v], n, true);
                     g.execute();
                     uint64_t* t = nullptr;
                     check(results->Map(0, nullptr, reinterpret_cast<void**>(&t)), "Map queries");
@@ -1284,6 +1625,40 @@ bool rejectBounds(float boundMin, float boundMax, float start, float scale)
     return (start - hi >= 1.0f + margin) || (start - lo <= -(1.0f + margin));
 }
 
+// intersectCylinder() against brute-force marching of point membership.
+bool cylinderSelftest()
+{
+    Rng r(7);
+    int hits = 0, bad = 0;
+    for (int t = 0; t < 3000; t++)
+    {
+        const Cylinder c{{r.range(-0.5f, 0.5f), r.range(-0.5f, 0.5f), r.range(-0.5f, 0.5f)}, r.range(0.05f, 0.5f), r.range(0.05f, 0.8f),
+                         int(r.next() * 3)};
+        const Vec3 o{r.range(-2, 2), r.range(-2, 2), r.range(-2, 2)};
+        const Vec3 aim = c.centre + Vec3{r.range(-0.6f, 0.6f), r.range(-0.6f, 0.6f), r.range(-0.6f, 0.6f)};
+        const Vec3 d = normalize(aim - o);
+        auto inside = [&](Vec3 p) {
+            const Vec3 q = p - c.centre;
+            const float a = component(q, (c.axis + 1) % 3), b = component(q, (c.axis + 2) % 3);
+            return a * a + b * b <= c.radius * c.radius && std::fabs(component(q, c.axis)) <= c.halfLength;
+        };
+        if (inside(o))
+            continue;
+        float marched = -1;
+        for (float s = 0; s < 6.0f && marched < 0; s += 0.0005f)
+            if (inside(o + d * s))
+                marched = s;
+        const float exact = intersectCylinder(c, o, d);
+        if (marched >= 0)
+        {
+            hits++;
+            bad += exact < 0 || std::fabs(exact - marched) > 0.001f;
+        }
+    }
+    std::printf("{\"cylinder_hits\":%d,\"cylinder_mismatches\":%d}\n", hits, bad);
+    return bad == 0 && hits > 500;
+}
+
 // Exhaustive oracle: a rejected block must contain no contributing sample,
 // with the candidate delta evaluated fused and unfused.
 int selftest()
@@ -1363,7 +1738,7 @@ int main(int argc, char** argv)
                 jobs = a;
         }
         if (command == "selftest")
-            return selftest();
+            return cylinderSelftest() ? selftest() : 1;
         if (command != "caps" && command != "run")
         {
             std::fprintf(stderr, "usage: sss_harness caps|run <jobs> --out <jsonl>|selftest [--adapter s] [--shaders dir] [--debug] [--gbv]\n");
